@@ -1,0 +1,2 @@
+# 将灵感来源截图（PNG / JPG / WebP / GIF）直接放到这个目录即可。
+# 运行 `npm run sync` 时，如果 meta.json 的 inspiration.screenshots 为空，脚本会自动按文件名顺序扫描收录这里的图片。

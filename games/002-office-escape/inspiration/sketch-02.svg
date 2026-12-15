@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" fill="none">
+  <rect width="720" height="400" fill="#FFFFFF"/>
+  <rect width="720" height="48" fill="#F7F6F2"/>
+  <line x1="0" y1="48" x2="720" y2="48" stroke="#E6E3DC"/>
+  <text x="24" y="30" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1A1918">灵感备忘录 #2 · 关卡草图</text>
+  <text x="696" y="30" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" fill="#8A857C">IMG 02 / 02</text>
+
+  <!-- 3 Floor mini diagrams -->
+  <g transform="translate(28, 80)">
+    <rect width="206" height="270" rx="12" fill="#FAF8F4" stroke="#E6E3DC"/>
+    <text x="103" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1A1918">1F · 开放工位</text>
+    <rect x="24" y="54" width="158" height="156" rx="8" fill="#FFFFFF" stroke="#D3CEC4"/>
+    <rect x="58" y="88" width="90" height="28" rx="4" fill="#DED8CB"/>
+    <rect x="58" y="148" width="90" height="28" rx="4" fill="#DED8CB"/>
+    <circle cx="42" cy="132" r="9" fill="#1F6F4A"/>
+    <circle cx="152" cy="94" r="9" fill="#E04F26"/>
+    <text x="103" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5A564F">1 位巡逻老板 · 热身关</text>
+  </g>
+
+  <g transform="translate(257, 80)">
+    <rect width="206" height="270" rx="12" fill="#FAF8F4" stroke="#E6E3DC"/>
+    <text x="103" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1A1918">2F · 茶水间走廊</text>
+    <rect x="24" y="54" width="158" height="156" rx="8" fill="#FFFFFF" stroke="#D3CEC4"/>
+    <rect x="68" y="72" width="24" height="80" rx="4" fill="#DED8CB"/>
+    <rect x="116" y="112" width="24" height="80" rx="4" fill="#DED8CB"/>
+    <circle cx="42" cy="186" r="9" fill="#1F6F4A"/>
+    <circle cx="104" cy="96" r="9" fill="#E04F26"/>
+    <circle cx="154" cy="166" r="9" fill="#E04F26"/>
+    <text x="103" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5A564F">2 位交叉视线 · 节奏关</text>
+  </g>
+
+  <g transform="translate(486, 80)">
+    <rect width="206" height="270" rx="12" fill="#FAF8F4" stroke="#E6E3DC"/>
+    <text x="103" y="34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#1A1918">3F · 电梯前厅</text>
+    <rect x="24" y="54" width="158" height="156" rx="8" fill="#FFFFFF" stroke="#D3CEC4"/>
+    <rect x="78" y="106" width="50" height="52" rx="4" fill="#DED8CB"/>
+    <circle cx="42" cy="132" r="9" fill="#1F6F4A"/>
+    <circle cx="103" cy="76" r="9" fill="#E04F26"/>
+    <circle cx="103" cy="188" r="9" fill="#E04F26"/>
+    <circle cx="152" cy="132" r="9" fill="#E04F26"/>
+    <text x="103" y="242" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#5A564F">3 位全员围堵 · 冲刺关</text>
+  </g>
+</svg>

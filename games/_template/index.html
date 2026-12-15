@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Template — EveryDayGame</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <script>
+    // Read initial host parameters (optional — works standalone too)
+    const params = new URLSearchParams(location.search);
+    const host = {
+      theme: params.get("theme") === "dark" ? "dark" : "light",
+      muted: params.get("muted") === "1",
+    };
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "EDG_INIT") {
+        if (msg.theme) host.theme = msg.theme;
+        if (typeof msg.muted === "boolean") host.muted = msg.muted;
+      } else if (msg.type === "EDG_THEME") {
+        host.theme = msg.theme === "dark" ? "dark" : "light";
+      } else if (msg.type === "EDG_MUTE") {
+        host.muted = Boolean(msg.muted);
+      }
+    });
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    let clicks = 0;
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    canvas.addEventListener("pointerdown", () => {
+      clicks += 1;
+    });
+
+    function loop(now) {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const dark = host.theme === "dark";
+
+      ctx.fillStyle = dark ? "#161513" : "#f7f6f2";
+      ctx.fillRect(0, 0, w, h);
+
+      const pulse = Math.sin(now * 0.003) * 8;
+      ctx.fillStyle = dark ? "#ec633b" : "#e04f26";
+      ctx.beginPath();
+      ctx.arc(w / 2, h / 2 - 20, 42 + pulse * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = dark ? "#f2efe9" : "#1a1918";
+      ctx.textAlign = "center";
+      ctx.font = "600 22px 'PingFang SC', system-ui, sans-serif";
+      ctx.fillText("EveryDayGame 标准模板", w / 2, h / 2 + 56);
+
+      ctx.fillStyle = dark ? "#ada89f" : "#5a564f";
+      ctx.font = "14px ui-monospace, monospace";
+      ctx.fillText(
+        `clicks: ${clicks} · theme: ${host.theme} · muted: ${host.muted}`,
+        w / 2,
+        h / 2 + 86
+      );
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

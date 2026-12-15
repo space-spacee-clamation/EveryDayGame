@@ -1,0 +1,27 @@
+{
+  "slug": "002-office-escape",
+  "issue": 2,
+  "title": "周五 17:59 极限撤离",
+  "summary": "在老板发出「来开个五分钟短会」视线前，绕过工位冲进电梯下班（示例作品）。",
+  "createdAt": "2026-12-15",
+  "duration": "2分钟",
+  "tech": "HTML5 Canvas 2D",
+  "aspectRatio": "16 / 9",
+  "entry": "index.html",
+  "cover": "cover.svg",
+  "tags": ["潜行", "躲避", "打工人"],
+  "howToPlay": "距离周五 18:00 只剩最后 1 分钟！\n操控小人绕过办公桌与老板的红色巡逻视线，顺手拿上桌边的冰美式（可选加分），安全冲进绿色「电梯」即可过关。共 3 层办公楼！",
+  "controls": [
+    { "keys": "WASD / ↑↓←→", "action": "移动角色" },
+    { "keys": "鼠标按住拖动", "action": "指向移动（触屏可用）" },
+    { "keys": "Space", "action": "重开当前层" }
+  ],
+  "inspiration": {
+    "platform": "原创",
+    "author": "@EveryDayGame",
+    "date": "2026-12-15",
+    "sourceUrl": "",
+    "quote": "每到周五 17:58，整个办公室都会变成一款高难度潜行游戏。",
+    "note": "示例作品：演示「多张截图自动发现」——我们未在 meta.json 中手动填 screenshots 数组，只需把图片放进 inspiration/ 文件夹并运行 npm run sync，即可自动收录并支持灯箱左右切换。"
+  }
+}

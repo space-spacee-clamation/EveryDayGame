@@ -1,0 +1,33 @@
+{
+  "slug": "001-microwave-paradox",
+  "issue": 1,
+  "title": "矛与盾的微波炉",
+  "summary": "把最强的矛与最硬的盾一起丢进微波炉，用荒诞逻辑卡牌辩倒 AI 裁判（示例作品）。",
+  "createdAt": "2026-12-15",
+  "duration": "2-3分钟",
+  "tech": "HTML5 / WebAudio",
+  "aspectRatio": "16 / 9",
+  "entry": "index.html",
+  "cover": "cover.svg",
+  "tags": ["文字辩论", "卡牌", "荒诞脑洞"],
+  "howToPlay": "AI 裁判坚称「矛盾不能同时放进微波炉」。\n每回合从手牌中选择一张脑洞论点反击，把 AI 裁判的「理性值」打空即获胜；同时注意微波炉过热值，达到 100% 会触发微波炉罢工！",
+  "controls": [
+    { "keys": "鼠标点击", "action": "选择论点卡牌" },
+    { "keys": "1 / 2 / 3", "action": "快捷出牌" },
+    { "keys": "Space", "action": "继续 / 再来一局" }
+  ],
+  "inspiration": {
+    "platform": "贴吧",
+    "author": "@矛盾学家",
+    "date": "2026-11-28",
+    "sourceUrl": "",
+    "quote": "兄弟们，如果把最强的矛和最硬的盾同时丢进微波炉里，是微波炉坏了还是矛和盾坏了？",
+    "note": "示例作品：展示「单张截图 + 灵感摘录」的归档样式。点击上方截图可呼出灯箱查看原图；你后续添加正式作品时，直接把原帖截图丢进 inspiration/ 目录即可。",
+    "screenshots": [
+      {
+        "src": "inspiration/post-01.svg",
+        "caption": "示例原帖截图（白底风格）— 暗色模式下会自动轻柔降眩，悬停或放大灯箱恢复原图亮度"
+      }
+    ]
+  }
+}

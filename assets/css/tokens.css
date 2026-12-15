@@ -1,0 +1,126 @@
+/* ==========================================================================
+   EveryDayGame Design Tokens
+   Light Theme: 美术馆暖白策展风 (Warm Alabaster Exhibition)
+   Dark Theme : 暗室暖炭策展风   (Studio Charcoal Exhibition)
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Monaco,
+    Consolas, "Liberation Mono", monospace;
+
+  /* Layout & Radii */
+  --container-max: 1360px;
+  --header-height: 68px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 150ms var(--ease-out);
+  --transition-base: 220ms var(--ease-out);
+
+  /* Light Palette — Warm Alabaster Exhibition */
+  color-scheme: light;
+  --bg-page: #f7f6f2;
+  --bg-header: rgba(247, 246, 242, 0.86);
+  --bg-surface: #ffffff;
+  --bg-surface-subtle: #f1efe9;
+  --bg-surface-hover: #eae6dd;
+  --bg-stage: #181715;
+  --bg-mat: #f0ede6;
+  --bg-backdrop: rgba(20, 19, 17, 0.72);
+  --bg-toast: #1a1918;
+
+  --border-hairline: #e6e3dc;
+  --border-strong: #d3cec4;
+  --border-focus: #e04f26;
+
+  --text-primary: #1a1918;
+  --text-secondary: #5a564f;
+  --text-muted: #8a857c;
+  --text-inverse: #ffffff;
+  --text-toast: #f7f6f2;
+
+  --accent: #e04f26;
+  --accent-hover: #c6411c;
+  --accent-soft: rgba(224, 79, 38, 0.1);
+  --accent-border: rgba(224, 79, 38, 0.28);
+
+  --pill-active-bg: #1a1918;
+  --pill-active-text: #ffffff;
+
+  --status-ok: #1f6f4a;
+  --status-ok-bg: rgba(31, 111, 74, 0.1);
+  --status-ok-border: rgba(31, 111, 74, 0.24);
+
+  --kbd-bg: #f3f1eb;
+  --kbd-border: #dcd8ce;
+
+  /* Elevation */
+  --shadow-xs: 0 1px 2px rgba(26, 25, 24, 0.04);
+  --shadow-sm: 0 4px 14px rgba(26, 25, 24, 0.05), 0 1px 2px rgba(26, 25, 24, 0.04);
+  --shadow-md: 0 12px 32px rgba(26, 25, 24, 0.08), 0 2px 6px rgba(26, 25, 24, 0.04);
+  --shadow-lg: 0 24px 64px rgba(26, 25, 24, 0.16);
+  --shadow-stage: 0 14px 36px rgba(26, 25, 24, 0.12);
+
+  /* Inspiration screenshot comfort calibration */
+  --shot-filter: none;
+  --shot-border: rgba(26, 25, 24, 0.08);
+  --shot-shadow: 0 4px 16px rgba(26, 25, 24, 0.08);
+}
+
+/* Dark Palette — Studio Charcoal Exhibition */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: #131312;
+  --bg-header: rgba(19, 19, 18, 0.86);
+  --bg-surface: #1c1b19;
+  --bg-surface-subtle: #242320;
+  --bg-surface-hover: #2c2a26;
+  --bg-stage: #0c0c0b;
+  --bg-mat: #23221f;
+  --bg-backdrop: rgba(8, 8, 7, 0.84);
+  --bg-toast: #f2efe9;
+
+  --border-hairline: #2d2b27;
+  --border-strong: #413e38;
+  --border-focus: #ec633b;
+
+  --text-primary: #f2efe9;
+  --text-secondary: #ada89f;
+  --text-muted: #7a756c;
+  --text-inverse: #131312;
+  --text-toast: #131312;
+
+  --accent: #ec633b;
+  --accent-hover: #f57752;
+  --accent-soft: rgba(236, 99, 59, 0.15);
+  --accent-border: rgba(236, 99, 59, 0.34);
+
+  --pill-active-bg: #f2efe9;
+  --pill-active-text: #131312;
+
+  --status-ok: #48c78e;
+  --status-ok-bg: rgba(72, 199, 142, 0.12);
+  --status-ok-border: rgba(72, 199, 142, 0.28);
+
+  --kbd-bg: #262521;
+  --kbd-border: #383630;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 28px 72px rgba(0, 0, 0, 0.62);
+  --shadow-stage: 0 20px 56px rgba(0, 0, 0, 0.5);
+
+  /* Soften raw white screenshots slightly in dark mode to reduce eye glare */
+  --shot-filter: brightness(0.92) contrast(1.03);
+  --shot-border: rgba(255, 255, 255, 0.1);
+  --shot-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}

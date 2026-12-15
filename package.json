@@ -1,0 +1,16 @@
+{
+  "name": "everyday-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EveryDayGame — 个人 HTML 小游戏与脑洞灵感收藏馆（纯静态零构建）",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "sync": "node scripts/build-registry.mjs",
+    "validate": "node scripts/build-registry.mjs --check",
+    "new-game": "node scripts/new-game.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

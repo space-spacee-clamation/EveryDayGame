@@ -1,0 +1,28 @@
+{
+  "slug": "000-template",
+  "issue": 1,
+  "draft": true,
+  "title": "新游戏标题",
+  "summary": "一句话说明这款小游戏的核心玩法与笑点（建议 20~45 字）。",
+  "createdAt": "2026-12-15",
+  "duration": "2-3分钟",
+  "tech": "HTML5 Canvas",
+  "aspectRatio": "16 / 9",
+  "entry": "index.html",
+  "cover": "cover.svg",
+  "tags": ["脑洞", "休闲"],
+  "howToPlay": "在这里写简洁明了的玩法规则与通关目标。",
+  "controls": [
+    { "keys": "鼠标点击", "action": "核心交互" },
+    { "keys": "Space", "action": "确认 / 重开" }
+  ],
+  "inspiration": {
+    "platform": "贴吧",
+    "author": "@原作者昵称",
+    "date": "2026-12-15",
+    "sourceUrl": "",
+    "quote": "（选填）一句话摘录原帖金句，用于首页卡片预览与搜索命中。",
+    "note": "（选填）记录你把点子打磨成游戏时的想法或改版说明。",
+    "screenshots": []
+  }
+}

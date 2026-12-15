@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>矛与盾的微波炉 — EveryDayGame</title>
+  <style>
+    :root {
+      --bg: #f4f2ec;
+      --panel: #ffffff;
+      --panel-sub: #ece8df;
+      --border: #dcd6c9;
+      --text: #1a1918;
+      --muted: #666159;
+      --accent: #e04f26;
+      --accent-soft: rgba(224, 79, 38, 0.12);
+      --ok: #1f6f4a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+
+    [data-theme="dark"] {
+      --bg: #151412;
+      --panel: #1f1e1b;
+      --panel-sub: #292723;
+      --border: #36332d;
+      --text: #f2efe9;
+      --muted: #a6a096;
+      --accent: #ec633b;
+      --accent-soft: rgba(236, 99, 59, 0.16);
+      --ok: #48c78e;
+      --warn: #f59e0b;
+      --danger: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      user-select: none;
+    }
+
+    .app {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      padding: clamp(10px, 2vw, 18px);
+      gap: clamp(8px, 1.5vw, 14px);
+    }
+
+    /* Top HUD */
+    .hud {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .meter-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+    }
+
+    .meter-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .meter-label { font-weight: 700; }
+    .meter-val { font-family: ui-monospace, monospace; font-weight: 700; }
+
+    .bar-track {
+      height: 9px;
+      border-radius: 99px;
+      background: var(--panel-sub);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms;
+    }
+
+    .round-badge {
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Arena Canvas + Dialogue */
+    .arena {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .speech-bubble {
+      position: absolute;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      width: min(92%, 680px);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      font-size: clamp(12.5px, 1.5vw, 14px);
+      line-height: 1.5;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .speaker-tag {
+      flex-shrink: 0;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* Hand of Cards */
+    .cards-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 1.4vw, 12px);
+    }
+
+    .card-btn {
+      text-align: left;
+      background: var(--panel);
+      border: 1.5px solid var(--border);
+      border-radius: 13px;
+      padding: clamp(9px, 1.4vw, 13px);
+      cursor: pointer;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .card-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(224, 79, 38, 0.14);
+    }
+
+    .card-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .card-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-name {
+      font-size: clamp(13px, 1.5vw, 15px);
+      font-weight: 800;
+    }
+
+    .card-key {
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--panel-sub);
+      color: var(--muted);
+    }
+
+    .card-desc {
+      font-size: clamp(11px, 1.25vw, 12.5px);
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .card-stats {
+      margin-top: auto;
+      padding-top: 3px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .stat-dmg { color: var(--accent); }
+    .stat-heat-up { color: var(--warn); }
+    .stat-heat-down { color: var(--ok); }
+
+    /* Overlay (Win / Lose) */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 15, 13, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .result-box {
+      width: min(440px, 94%);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .result-badge {
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .result-title { font-size: 22px; font-weight: 800; }
+    .result-desc { font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+    .replay-btn {
+      margin-top: 4px;
+      padding: 10px 22px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .replay-btn:hover { filter: brightness(1.06); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="hud">
+      <div class="meter-box">
+        <div class="meter-head">
+          <span class="meter-label">AI 裁判理性值</span>
+          <span class="meter-val" id="ai-val">100%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="ai-bar" style="width:100%; background: var(--accent);"></div>
+        </div>
+      </div>
+
+      <div class="round-badge" id="round-badge">ROUND 1</div>
+
+      <div class="meter-box">
+        <div class="meter-head">
+          <span class="meter-label">微波炉过热值</span>
+          <span class="meter-val" id="heat-val">20%</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="heat-bar" style="width:20%; background: var(--warn);"></div>
+        </div>
+      </div>
+    </header>
+
+    <main class="arena">
+      <canvas id="scene"></canvas>
+
+      <div class="speech-bubble" id="speech-bubble">
+        <span class="speaker-tag" id="speaker-tag">AI 裁判</span>
+        <span id="speech-text">肃静！金属不可入炉，本庭驳回「矛与盾微波炉实验」——请出牌反驳。</span>
+      </div>
+
+      <div class="overlay" id="overlay" hidden>
+        <div class="result-box">
+          <span class="result-badge" id="result-badge">庭审结束</span>
+          <h2 class="result-title" id="result-title">AI 裁判逻辑宕机！</h2>
+          <p class="result-desc" id="result-desc"></p>
+          <button class="replay-btn" id="btn-replay" type="button">再来一局 (Space)</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="cards-row" id="cards-row"></footer>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const host = {
+      theme: params.get("theme") === "dark" ? "dark" : "light",
+      muted: params.get("muted") === "1",
+    };
+
+    function applyTheme(t) {
+      host.theme = t === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", host.theme);
+    }
+    applyTheme(host.theme);
+
+    window.addEventListener("message", (event) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "EDG_INIT") {
+        if (msg.theme) applyTheme(msg.theme);
+        if (typeof msg.muted === "boolean") host.muted = msg.muted;
+      } else if (msg.type === "EDG_THEME") {
+        applyTheme(msg.theme);
+      } else if (msg.type === "EDG_MUTE") {
+        host.muted = Boolean(msg.muted);
+      }
+    });
+
+    // Synthesized WebAudio (obeys host.muted)
+    let audioCtx = null;
+    function playTone(freq, duration = 0.12, type = "triangle", volume = 0.12) {
+      if (host.muted) return;
+      try {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch {}
+    }
+
+    const DECK = [
+      {
+        name: "微波炉法则",
+        desc: "「说明书没说不能热上古神兵，按法无禁止即可为！」",
+        dmg: 24,
+        heat: 18,
+        reply: "AI 裁判：法无禁止……但物理定律禁止金属起电弧啊！(-24 理性)",
+      },
+      {
+        name: "拔掉插头",
+        desc: "「我只是把它们关进微波炉，没说要通电加热啊。」",
+        dmg: 14,
+        heat: -22,
+        reply: "AI 裁判：……把微波炉当收纳盒？炉温降下来了，但我脑子烧了！",
+      },
+      {
+        name: "概念偷换",
+        desc: "「只要微波炉足够强，它就是全宇宙最硬的盾！」",
+        dmg: 28,
+        heat: 22,
+        reply: "AI 裁判：警告！递归悖论溢出了我的算力显存！(-28 理性)",
+      },
+      {
+        name: "保修条款",
+        desc: "「七天无理由退货，谁坏了找售后赔就行。」",
+        dmg: 18,
+        heat: 8,
+        reply: "AI 裁判：你居然把哲学终极难题甩锅给电商客服？！(-18 理性)",
+      },
+      {
+        name: "量子叠加",
+        desc: "「不开炉门观察，矛、盾和微波炉都处于半好半坏态。」",
+        dmg: 22,
+        heat: -8,
+        reply: "AI 裁判：薛定谔本人连夜注销了账号！(-22 理性)",
+      },
+      {
+        name: "直接掀桌",
+        desc: "「全功率高火三分钟！炸了算喜剧效果！」",
+        dmg: 36,
+        heat: 34,
+        reply: "AI 裁判：救命！高火三分钟直接把法庭辩论变成烟花秀了！",
+      },
+      {
+        name: "放碗剩菜",
+        desc: "「先热盘宫保鸡丁，让微波炉找回做家电的初心。」",
+        dmg: 10,
+        heat: -28,
+        reply: "AI 裁判：香气飘出来了……微波炉冷静了，我开始饿了。",
+      },
+      {
+        name: "哲学反问",
+        desc: "「如果微波炉是 AI 造的，算不算你自己的问题？」",
+        dmg: 26,
+        heat: 12,
+        reply: "AI 裁判：CPU 温度飙升！这锅为什么突然扣我头上了？！",
+      },
+    ];
+
+    const state = {
+      aiHp: 100,
+      heat: 20,
+      round: 1,
+      over: false,
+      busy: false,
+      hand: [],
+      shake: 0,
+      sparks: [],
+      floaters: [],
+      judgeMood: "calm", // calm | panic | win | ko
+    };
+
+    const aiVal = document.getElementById("ai-val");
+    const aiBar = document.getElementById("ai-bar");
+    const heatVal = document.getElementById("heat-val");
+    const heatBar = document.getElementById("heat-bar");
+    const roundBadge = document.getElementById("round-badge");
+    const speakerTag = document.getElementById("speaker-tag");
+    const speechText = document.getElementById("speech-text");
+    const cardsRow = document.getElementById("cards-row");
+    const overlay = document.getElementById("overlay");
+    const resultBadge = document.getElementById("result-badge");
+    const resultTitle = document.getElementById("result-title");
+    const resultDesc = document.getElementById("result-desc");
+    const btnReplay = document.getElementById("btn-replay");
+
+    function drawHand() {
+      const pool = [...DECK];
+      // Guarantee at least one cooling card when heat is high
+      const hand = [];
+      if (state.heat >= 65) {
+        const coolIdx = pool.findIndex((c) => c.heat < 0);
+        if (coolIdx >= 0) hand.push(pool.splice(coolIdx, 1)[0]);
+      }
+      while (hand.length < 3 && pool.length > 0) {
+        const idx = Math.floor(Math.random() * pool.length);
+        hand.push(pool.splice(idx, 1)[0]);
+      }
+      state.hand = hand;
+      renderHand();
+    }
+
+    function renderHand() {
+      cardsRow.innerHTML = state.hand
+        .map(
+          (card, i) => `
+          <button class="card-btn" data-idx="${i}" ${state.over || state.busy ? "disabled" : ""}>
+            <div class="card-top">
+              <span class="card-name">${card.name}</span>
+              <span class="card-key">${i + 1}</span>
+            </div>
+            <p class="card-desc">${card.desc}</p>
+            <div class="card-stats">
+              <span class="stat-dmg">理性 -${card.dmg}</span>
+              <span class="${card.heat > 0 ? "stat-heat-up" : "stat-heat-down"}">
+                炉温 ${card.heat > 0 ? "+" + card.heat : card.heat}%
+              </span>
+            </div>
+          </button>
+        `
+        )
+        .join("");
+    }
+
+    function updateHud() {
+      aiVal.textContent = `${state.aiHp}%`;
+      aiBar.style.width = `${state.aiHp}%`;
+      heatVal.textContent = `${state.heat}%`;
+      heatBar.style.width = `${state.heat}%`;
+      heatBar.style.background =
+        state.heat >= 75 ? "var(--danger)" : state.heat >= 45 ? "var(--warn)" : "var(--ok)";
+      roundBadge.textContent = `ROUND ${state.round}`;
+    }
+
+    function spawnSparks(count, color) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.6 + Math.random() * 4.2;
+        state.sparks.push({
+          x: 0.5,
+          y: 0.44,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.2,
+          life: 1,
+          color,
+        });
+      }
+    }
+
+    function spawnFloater(text, side, color) {
+      state.floaters.push({
+        text,
+        x: side === "left" ? 0.24 : 0.72,
+        y: 0.32,
+        life: 1,
+        color,
+      });
+    }
+
+    function playCard(index) {
+      if (state.over || state.busy) return;
+      const card = state.hand[index];
+      if (!card) return;
+
+      state.busy = true;
+      renderHand();
+
+      // Apply player's argument
+      state.aiHp = Math.max(0, state.aiHp - card.dmg);
+      state.heat = Math.max(0, Math.min(100, state.heat + card.heat));
+      state.shake = card.dmg >= 26 ? 12 : 6;
+      state.judgeMood = state.aiHp <= 35 ? "panic" : "calm";
+
+      spawnSparks(card.heat > 0 ? 18 : 10, card.heat > 0 ? "#f59e0b" : "#48c78e");
+      spawnFloater(`-${card.dmg} 理性`, "left", "#e04f26");
+      spawnFloater(
+        `${card.heat > 0 ? "+" : ""}${card.heat}% 炉温`,
+        "right",
+        card.heat > 0 ? "#d97706" : "#1f6f4a"
+      );
+
+      playTone(card.heat > 0 ? 440 : 580, 0.14, "triangle", 0.13);
+      setTimeout(() => playTone(card.dmg >= 25 ? 240 : 330, 0.16, "sawtooth", 0.08), 80);
+
+      speakerTag.textContent = `你打出了「${card.name}」`;
+      speechText.textContent = card.reply;
+      updateHud();
+
+      if (state.aiHp <= 0) {
+        finishGame(
+          true,
+          "AI 裁判逻辑过载，当庭投降！",
+          `你在第 ${state.round} 回合用荒诞逻辑彻底击穿了 AI 裁判的防线，而微波炉依然完好无损（炉温 ${state.heat}%）。`
+        );
+        return;
+      }
+
+      if (state.heat >= 100) {
+        finishGame(
+          false,
+          "叮——微波炉率先罢工了！",
+          "炉温冲破 100%，微波炉拉闸自保并宣布退出这场哲学辩论。试着搭配「拔掉插头」或「放碗剩菜」控温！"
+        );
+        return;
+      }
+
+      // AI counter-pressure (small ambient microwave heat rise)
+      setTimeout(() => {
+        if (state.over) return;
+        const passiveHeat = 8;
+        state.heat = Math.min(100, state.heat + passiveHeat);
+        state.round += 1;
+        updateHud();
+
+        if (state.heat >= 100) {
+          finishGame(
+            false,
+            "AI 裁判趁机按下「解冻+高火」！",
+            "微波炉在回合间隙过热停机了！下次记得留点散热空间。"
+          );
+          return;
+        }
+
+        state.busy = false;
+        drawHand();
+      }, 420);
+    }
+
+    function finishGame(win, title, desc) {
+      state.over = true;
+      state.busy = false;
+      state.judgeMood = win ? "ko" : "win";
+      resultBadge.textContent = win ? "辩论胜利 · 脑洞大胜" : "微波炉抗议 · 辩论中止";
+      resultTitle.textContent = title;
+      resultDesc.textContent = desc;
+      overlay.hidden = false;
+      renderHand();
+      if (win) {
+        playTone(523, 0.12, "triangle", 0.14);
+        setTimeout(() => playTone(659, 0.12, "triangle", 0.14), 110);
+        setTimeout(() => playTone(784, 0.24, "triangle", 0.15), 220);
+      } else {
+        playTone(220, 0.22, "sawtooth", 0.12);
+        setTimeout(() => playTone(165, 0.3, "sawtooth", 0.12), 160);
+      }
+    }
+
+    function resetGame() {
+      state.aiHp = 100;
+      state.heat = 20;
+      state.round = 1;
+      state.over = false;
+      state.busy = false;
+      state.shake = 0;
+      state.sparks = [];
+      state.floaters = [];
+      state.judgeMood = "calm";
+      overlay.hidden = true;
+      speakerTag.textContent = "AI 裁判";
+      speechText.textContent =
+        "肃静！金属不可入炉，本庭驳回「矛与盾微波炉实验」——请出牌反驳。";
+      updateHud();
+      drawHand();
+    }
+
+    cardsRow.addEventListener("click", (e) => {
+      const btn = e.target.closest(".card-btn");
+      if (!btn) return;
+      playCard(Number(btn.dataset.idx));
+    });
+
+    btnReplay.addEventListener("click", resetGame);
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "1" || e.key === "2" || e.key === "3") {
+        playCard(Number(e.key) - 1);
+      } else if (e.code === "Space" && state.over) {
+        e.preventDefault();
+        resetGame();
+      }
+    });
+
+    // Canvas illustration loop
+    const canvas = document.getElementById("scene");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function drawRoundedRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+    }
+
+    function render(now) {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      const dark = host.theme === "dark";
+
+      ctx.save();
+      if (state.shake > 0.2) {
+        ctx.translate(
+          (Math.random() - 0.5) * state.shake,
+          (Math.random() - 0.5) * state.shake
+        );
+        state.shake *= 0.86;
+      }
+
+      // Background studio wall
+      ctx.fillStyle = dark ? "#1a1916" : "#faf8f3";
+      ctx.fillRect(0, 0, w, h);
+
+      // Floor horizon
+      const floorY = h * 0.68;
+      ctx.fillStyle = dark ? "#24221e" : "#ede9df";
+      ctx.fillRect(0, floorY, w, h - floorY);
+      ctx.strokeStyle = dark ? "#38352f" : "#d8d2c5";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY);
+      ctx.lineTo(w, floorY);
+      ctx.stroke();
+
+      const unit = Math.min(w / 820, h / 340);
+
+      // Left: AI Judge Robot on bench
+      const jx = w * 0.22;
+      const jy = floorY - 8 * unit;
+      const bob = Math.sin(now * 0.004) * 3 * unit;
+
+      // Desk
+      ctx.fillStyle = dark ? "#3b2f26" : "#b89674";
+      drawRoundedRect(jx - 72 * unit, jy - 44 * unit, 144 * unit, 52 * unit, 8 * unit);
+      ctx.fill();
+
+      // Robot head
+      ctx.fillStyle = dark ? "#2f2d29" : "#ffffff";
+      ctx.strokeStyle = dark ? "#7c766c" : "#1a1918";
+      ctx.lineWidth = 2.5 * unit;
+      drawRoundedRect(jx - 44 * unit, jy - 118 * unit + bob, 88 * unit, 66 * unit, 14 * unit);
+      ctx.fill();
+      ctx.stroke();
+
+      // Screen face
+      ctx.fillStyle = "#181715";
+      drawRoundedRect(jx - 32 * unit, jy - 104 * unit + bob, 64 * unit, 38 * unit, 8 * unit);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = state.judgeMood === "panic" || state.judgeMood === "ko" ? "#ec633b" : "#48c78e";
+      if (state.judgeMood === "ko") {
+        ctx.font = `700 ${16 * unit}px ui-monospace, monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText("X   X", jx, jy - 80 * unit + bob);
+      } else {
+        ctx.beginPath();
+        ctx.arc(jx - 13 * unit, jy - 85 * unit + bob, 5 * unit, 0, Math.PI * 2);
+        ctx.arc(jx + 13 * unit, jy - 85 * unit + bob, 5 * unit, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Antenna
+      ctx.strokeStyle = dark ? "#7c766c" : "#1a1918";
+      ctx.beginPath();
+      ctx.moveTo(jx, jy - 118 * unit + bob);
+      ctx.lineTo(jx, jy - 136 * unit + bob);
+      ctx.stroke();
+      ctx.fillStyle = "#e04f26";
+      ctx.beginPath();
+      ctx.arc(jx, jy - 139 * unit + bob, 5 * unit, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Center: Microwave Oven (glows hotter with state.heat)
+      const mx = w * 0.56;
+      const my = floorY - 112 * unit;
+      const mw = 210 * unit;
+      const mh = 128 * unit;
+      const jitter = state.heat >= 70 ? Math.sin(now * 0.05) * 2.5 * unit : 0;
+
+      ctx.fillStyle = dark ? "#2a2824" : "#262522";
+      drawRoundedRect(mx - mw / 2 + jitter, my, mw, mh, 14 * unit);
+      ctx.fill();
+
+      // Window glow
+      const heatRatio = state.heat / 100;
+      ctx.fillStyle = "#121110";
+      drawRoundedRect(mx - mw / 2 + 14 * unit + jitter, my + 14 * unit, 132 * unit, 100 * unit, 9 * unit);
+      ctx.fill();
+
+      ctx.fillStyle = `rgba(236, 99, 59, ${0.12 + heatRatio * 0.48})`;
+      drawRoundedRect(mx - mw / 2 + 18 * unit + jitter, my + 18 * unit, 124 * unit, 92 * unit, 7 * unit);
+      ctx.fill();
+
+      // Rotating Spear + Shield silhouette inside
+      const cx = mx - mw / 2 + 80 * unit + jitter;
+      const cy = my + 64 * unit;
+      const spin = Math.sin(now * (0.002 + heatRatio * 0.008)) * 0.25;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(spin);
+      // Shield
+      ctx.fillStyle = "#d8d3c8";
+      ctx.beginPath();
+      ctx.moveTo(0, -26 * unit);
+      ctx.lineTo(22 * unit, -18 * unit);
+      ctx.lineTo(22 * unit, 8 * unit);
+      ctx.lineTo(0, 26 * unit);
+      ctx.lineTo(-22 * unit, 8 * unit);
+      ctx.lineTo(-22 * unit, -18 * unit);
+      ctx.closePath();
+      ctx.fill();
+      // Spear
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 4 * unit;
+      ctx.beginPath();
+      ctx.moveTo(-44 * unit, 18 * unit);
+      ctx.lineTo(42 * unit, -18 * unit);
+      ctx.stroke();
+      ctx.restore();
+
+      // Microwave timer LED
+      ctx.fillStyle = "#121110";
+      drawRoundedRect(mx + mw / 2 - 52 * unit + jitter, my + 18 * unit, 40 * unit, 26 * unit, 5 * unit);
+      ctx.fill();
+      ctx.fillStyle = state.heat >= 75 ? "#f87171" : "#ec633b";
+      ctx.font = `700 ${12 * unit}px ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      ctx.fillText(`${state.heat}°`, mx + mw / 2 - 32 * unit + jitter, my + 35 * unit);
+
+      // Start button
+      ctx.fillStyle = "#e04f26";
+      drawRoundedRect(mx + mw / 2 - 48 * unit + jitter, my + 82 * unit, 32 * unit, 22 * unit, 5 * unit);
+      ctx.fill();
+
+      // Sparks
+      for (let i = state.sparks.length - 1; i >= 0; i--) {
+        const s = state.sparks[i];
+        s.x += (s.vx * 1.4) / Math.max(w, 300);
+        s.y += (s.vy * 1.4) / Math.max(h, 200);
+        s.vy += 0.14;
+        s.life -= 0.032;
+        if (s.life <= 0) {
+          state.sparks.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = s.life;
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, 3.5 * unit, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Floating damage/heat popups
+      for (let i = state.floaters.length - 1; i >= 0; i--) {
+        const f = state.floaters[i];
+        f.y -= 0.004;
+        f.life -= 0.018;
+        if (f.life <= 0) {
+          state.floaters.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.min(1, f.life * 1.4);
+        ctx.font = `800 ${16 * unit}px "PingFang SC", system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.fillStyle = f.color;
+        ctx.fillText(f.text, f.x * w, f.y * h);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+      requestAnimationFrame(render);
+    }
+
+    resetGame();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

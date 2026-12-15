@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" fill="none">
+  <!-- Simulated light-mode forum post screenshot -->
+  <rect width="720" height="420" fill="#FFFFFF"/>
+  <!-- Top forum bar -->
+  <rect width="720" height="52" fill="#F8F9FA"/>
+  <line x1="0" y1="52" x2="720" y2="52" stroke="#E8EAED" stroke-width="1"/>
+  <rect x="24" y="14" width="24" height="24" rx="6" fill="#2E6BE6"/>
+  <text x="36" y="31" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="700" fill="#FFFFFF">贴</text>
+  <text x="58" y="31" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#3C4043">百度贴吧  ›  脑洞提问吧</text>
+  <text x="696" y="31" text-anchor="end" font-family="ui-monospace, monospace" font-size="12" fill="#9AA0A6">示例截图</text>
+
+  <!-- Author row -->
+  <circle cx="46" cy="96" r="20" fill="#E8F0FE"/>
+  <text x="46" y="102" text-anchor="middle" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#1A73E8">矛</text>
+  <text x="78" y="92" font-family="system-ui, sans-serif" font-size="15" font-weight="700" fill="#202124">矛盾学家</text>
+  <rect x="148" y="77" width="38" height="20" rx="4" fill="#E8F0FE"/>
+  <text x="167" y="91" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="600" fill="#1A73E8">楼主</text>
+  <text x="78" y="112" font-family="ui-monospace, monospace" font-size="12" fill="#80868B">2026-11-28 23:14 · IP属地：赛博空间</text>
+
+  <!-- Post body -->
+  <text x="28" y="162" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#1A1918">兄弟们，如果把最强的矛和最硬的盾同时丢进微波炉里，</text>
+  <text x="28" y="194" font-family="system-ui, sans-serif" font-size="20" font-weight="700" fill="#1A1918">是微波炉坏了，还是矛和盾坏了？</text>
+
+  <!-- Replies box -->
+  <rect x="28" y="226" width="664" height="162" rx="12" fill="#F5F6F8"/>
+  <text x="48" y="260" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#202124">热心电工：</text>
+  <text x="122" y="260" font-family="system-ui, sans-serif" font-size="14" fill="#3C4043">金属不能进微波炉，先炸的一定是微波炉和你的保险丝。</text>
+  <line x1="48" y1="280" x2="672" y2="280" stroke="#E4E7EC" stroke-width="1"/>
+
+  <text x="48" y="310" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#202124">微波炉本人：</text>
+  <text x="136" y="310" font-family="system-ui, sans-serif" font-size="14" fill="#3C4043">你们俩有病吧，我就一热剩菜的，别让我当物理实验室！</text>
+  <line x1="48" y1="330" x2="672" y2="330" stroke="#E4E7EC" stroke-width="1"/>
+
+  <text x="48" y="362" font-family="system-ui, sans-serif" font-size="14" font-weight="700" fill="#202124">保修客服：</text>
+  <text x="122" y="362" font-family="system-ui, sans-serif" font-size="14" fill="#3C4043">亲，本机型不保修哲学悖论导致的腔体起火哦。</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <rect width="960" height="540" fill="#F1EFE9"/>
+  <g stroke="#E0DCD2" stroke-width="1">
+    <path d="M0 90H960M0 180H960M0 270H960M0 360H960M0 450H960"/>
+    <path d="M160 0V540M320 0V540M480 0V540M640 0V540M800 0V540"/>
+  </g>
+  <rect x="360" y="175" width="240" height="150" rx="22" fill="#1A1918"/>
+  <path d="M435 225V275M410 250H460" stroke="#F7F6F2" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="525" cy="238" r="11" fill="#E04F26"/>
+  <circle cx="552" cy="264" r="11" fill="#F7F6F2"/>
+  <text x="480" y="382" text-anchor="middle" font-family="system-ui, sans-serif" font-size="22" font-weight="600" fill="#5A564F">16:9 封面占位图 · 请替换为你的作品封面</text>
+</svg>

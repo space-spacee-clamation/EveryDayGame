@@ -1,0 +1,17 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & Temp
+*.log
+npm-debug.log*
+.tmp/
+tmp/
+
+# Optional local deps if ever added
+node_modules/

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <!-- Clean architectural floorplan background -->
+  <rect width="960" height="540" fill="#F2EFE8"/>
+  <g stroke="#E3DED4" stroke-width="1">
+    <path d="M0 60H960M0 120H960M0 180H960M0 240H960M0 300H960M0 360H960M0 420H960M0 480H960"/>
+    <path d="M80 0V540M160 0V540M240 0V540M320 0V540M400 0V540M480 0V540M560 0V540M640 0V540M720 0V540M800 0V540M880 0V540"/>
+  </g>
+
+  <!-- Office walls -->
+  <rect x="64" y="54" width="832" height="432" rx="18" fill="#FAF8F4" stroke="#1A1918" stroke-width="4"/>
+
+  <!-- Desks -->
+  <rect x="190" y="130" width="170" height="72" rx="10" fill="#DED8CB" stroke="#1A1918" stroke-width="2.5"/>
+  <rect x="190" y="330" width="170" height="72" rx="10" fill="#DED8CB" stroke="#1A1918" stroke-width="2.5"/>
+  <rect x="460" y="210" width="140" height="120" rx="10" fill="#DED8CB" stroke="#1A1918" stroke-width="2.5"/>
+
+  <!-- Boss Vision Cone -->
+  <path d="M680 154 L485 68 L485 240 Z" fill="#E04F26" fill-opacity="0.22"/>
+  <path d="M680 154 L485 68 L485 240 Z" stroke="#E04F26" stroke-width="2" stroke-dasharray="6 6"/>
+
+  <!-- Boss -->
+  <circle cx="680" cy="154" r="24" fill="#1A1918"/>
+  <circle cx="680" cy="154" r="10" fill="#E04F26"/>
+  <rect x="626" y="102" width="108" height="28" rx="8" fill="#1A1918"/>
+  <text x="680" y="121" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="700" fill="#F7F6F2">「开个短会？」</text>
+
+  <!-- Player dashed stealth path -->
+  <path d="M132 270 C 180 270, 220 270, 395 270 C 430 270, 420 420, 560 420 C 690 420, 740 360, 816 320" stroke="#1F6F4A" stroke-width="4" stroke-dasharray="10 8" stroke-linecap="round" fill="none"/>
+
+  <!-- Player -->
+  <circle cx="132" cy="270" r="22" fill="#1F6F4A" stroke="#FFFFFF" stroke-width="4"/>
+  <text x="132" y="276" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">我</text>
+
+  <!-- Elevator Exit -->
+  <rect x="786" y="252" width="88" height="132" rx="12" fill="#1F6F4A" stroke="#1A1918" stroke-width="3"/>
+  <text x="830" y="310" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" font-weight="800" fill="#FFFFFF">电梯</text>
+  <text x="830" y="336" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#C9F2DD">EXIT</text>
+
+  <!-- Clock Pill -->
+  <rect x="378" y="24" width="204" height="46" rx="23" fill="#1A1918"/>
+  <text x="480" y="54" text-anchor="middle" font-family="ui-monospace, monospace" font-size="22" font-weight="800" fill="#E04F26">FRI 17:59</text>
+</svg>
