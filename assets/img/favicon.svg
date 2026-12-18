@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="16" fill="#1A1918"/>
-  <rect x="11" y="16" width="42" height="32" rx="8" stroke="#F7F6F2" stroke-width="3"/>
-  <path d="M23 26V38M17 32H29" stroke="#F7F6F2" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="42" cy="29" r="3" fill="#E04F26"/>
-  <circle cx="46" cy="35" r="3" fill="#F7F6F2"/>
+  <rect width="64" height="64" rx="15" fill="#171513"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" stroke="#B8A38D" stroke-opacity="0.32" stroke-width="1.5"/>
+  <!-- Back staggered dossier tab + slab -->
+  <path d="M18 19.5V17.5C18 16.4 18.9 15.5 20 15.5H29.5C30.6 15.5 31.5 16.4 31.5 17.5V19.5" stroke="#8F7B68" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="16" y="19.5" width="32" height="22" rx="3" stroke="#8F7B68" stroke-opacity="0.72" stroke-width="1.8"/>
+  <!-- Front popped-out frosted dossier tab + slab -->
+  <path d="M31.5 26.5V24.5C31.5 23.4 32.4 22.5 33.5 22.5H43C44.1 22.5 45 23.4 45 24.5V26.5" fill="#2A2520" stroke="#F1ECE4" stroke-width="2"/>
+  <rect x="13" y="26.5" width="38" height="22.5" rx="3.5" fill="#231F1B" stroke="#F1ECE4" stroke-width="2"/>
+  <!-- Architectural hairline accent inside front dossier -->
+  <line x1="19" y1="34" x2="35" y2="34" stroke="#B8A38D" stroke-width="2" stroke-linecap="round"/>
+  <line x1="19" y1="40.5" x2="29" y2="40.5" stroke="#F1ECE4" stroke-opacity="0.45" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="43.5" cy="40.5" r="2.2" fill="#B8A38D"/>
 </svg>

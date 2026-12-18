@@ -1,5 +1,5 @@
 /**
- * Shared formatting, URL, DOM safety, and asset resolution utilities.
+ * Shared formatting, URL routing, DOM safety, and relative asset utilities.
  */
 
 export function escapeHtml(value) {
@@ -17,24 +17,17 @@ export function formatIssue(issue) {
   return `#${String(Math.floor(n)).padStart(2, "0")}`;
 }
 
+export function formatSlotCode(num) {
+  const n = Number(num);
+  if (!Number.isFinite(n) || n <= 0) return "#000";
+  return `#${String(Math.floor(n)).padStart(3, "0")}`;
+}
+
 export function formatDateMonth(dateStr) {
   if (!dateStr) return "";
   const match = String(dateStr).match(/^(\d{4})[-/.](\d{1,2})/);
   if (!match) return String(dateStr);
   return `${match[1]}.${match[2].padStart(2, "0")}`;
-}
-
-export function formatRelativeTime(timestamp) {
-  if (!timestamp) return "";
-  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
-  if (diffSec < 60) return "刚刚玩过";
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} 分钟前`;
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} 小时前`;
-  const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 30) return `${diffDay} 天前`;
-  return `${Math.floor(diffDay / 30)} 个月前`;
 }
 
 export function resolveGameAsset(slug, relativePath) {
@@ -76,27 +69,6 @@ export function buildGameUrl(slug, options = {}) {
     url.searchParams.delete("focus");
   }
   return url.toString();
-}
-
-export async function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) {
-    await navigator.clipboard.writeText(text);
-    return true;
-  }
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  const ok = document.execCommand("copy");
-  document.body.removeChild(textarea);
-  return ok;
-}
-
-export function isMacPlatform() {
-  return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
 }
 
 export function isEditableElement(el) {

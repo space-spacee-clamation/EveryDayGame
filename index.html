@@ -1,30 +1,24 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EveryDayGame · 脑洞小游戏收藏馆</title>
+  <title>EveryDayGame · 公益脑洞档案库</title>
   <meta
     name="description"
-    content="收集有趣的互联网点子与脑洞，打磨成免登录、打开即玩的 HTML 小游戏合集，并附上每一款作品的灵感来源。"
+    content="EveryDayGame 是一个遵循 MIT 协议的公益开源项目，收集网友的奇思妙想，打磨成打开即玩的纯静态 HTML 小游戏。"
   />
   <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
 
-  <!-- Prevent theme flash before first paint -->
+  <!-- Prevent theme flash before first paint (defaults to dark) -->
   <script>
     (function () {
       try {
         var saved = localStorage.getItem("edg_theme");
-        var theme =
-          saved === "dark" || saved === "light"
-            ? saved
-            : window.matchMedia &&
-              window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light";
+        var theme = saved === "light" ? "light" : "dark";
         document.documentElement.setAttribute("data-theme", theme);
       } catch (e) {
-        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-theme", "dark");
       }
     })();
   </script>
@@ -33,280 +27,277 @@
   <link rel="stylesheet" href="./assets/css/app.css" />
 </head>
 <body>
+  <!-- Subtle Editorial Film-Grain Texture -->
+  <div class="film-grain" aria-hidden="true"></div>
+
   <!-- =====================================================================
-       HOME VIEW (Gallery)
+       FULL-VIEWPORT 3D SPATIAL ARCHIVE (Three.js WebGL)
        ===================================================================== -->
-  <div id="view-home">
-    <header class="site-header">
-      <div class="container header-inner">
-        <a href="./" class="brand" id="brand-home-link" aria-label="返回 EveryDayGame 首页">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="2.5" y="6" width="19" height="12" rx="3.5"></rect>
-              <path d="M8 10v4M6 12h4"></path>
-              <circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"></circle>
-              <circle cx="17.8" cy="13.2" r="1" fill="currentColor" stroke="none"></circle>
-            </svg>
-          </span>
-          <span class="brand-text">
-            <span class="brand-title">EveryDayGame<span class="brand-dot">.</span></span>
-            <span class="brand-sub">脑洞 HTML 小游戏合集 · 免登即玩</span>
-          </span>
-        </a>
-
-        <div class="search-wrap" id="search-wrap">
-          <div class="search-box">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7.5"></circle>
-              <path d="m20 20-3.8-3.8"></path>
-            </svg>
-            <input
-              id="search-input"
-              class="search-input"
-              type="search"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="搜索游戏、灵感原句、原作者或标签…"
-              aria-label="搜索游戏或灵感"
-            />
-            <button id="search-clear" class="search-clear" type="button" hidden aria-label="清空搜索">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-                <path d="M18 6 6 18M6 6l12 12"></path>
-              </svg>
-            </button>
-            <span class="kbd" id="search-kbd" aria-hidden="true">⌘K</span>
-          </div>
-          <div id="search-popover" class="search-popover" hidden role="region" aria-label="搜索建议与快捷跳转"></div>
-        </div>
-
-        <div class="header-actions">
-          <button id="btn-random-home" class="btn" type="button" title="随机打开一款小游戏">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
-              <circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"></circle>
-              <circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"></circle>
-              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
-              <circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"></circle>
-              <circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"></circle>
-            </svg>
-            <span class="btn-label-hide-sm">随便来一局</span>
-          </button>
-
-          <button class="btn btn-icon js-theme-toggle" type="button" aria-label="切换明暗配色" title="切换明亮 / 夜间配色">
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"></path>
-            </svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"></path>
-            </svg>
-          </button>
-
-          <div class="stat-pill" id="home-stat-pill">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span id="home-stat-text">加载中…</span>
-          </div>
-        </div>
+  <main id="archive-viewport" class="archive-viewport" aria-label="EveryDayGame 三维档案库">
+    <canvas id="archive-canvas" class="archive-canvas" tabindex="0" aria-label="三维档案浏览画布，可使用滚轮、拖拽或方向键翻阅"></canvas>
+    <div id="webgl-fallback" class="webgl-fallback" hidden>
+      <div class="webgl-fallback-card">
+        <h2>三维空间预览暂不可用</h2>
+        <p>当前浏览器环境未启用 WebGL。你仍可通过右侧档案面板与底部索引条自由翻阅档案、游玩作品或提交脑洞点子。</p>
       </div>
-    </header>
+    </div>
+  </main>
+  <div class="archive-vignette" aria-hidden="true"></div>
 
-    <main class="container home-main">
-      <section class="toolbar-bar" aria-label="筛选与排序">
-        <div class="section-heading">
-          <div class="section-title-row">
-            <h1 class="section-title">作品陈列</h1>
-            <span class="section-status">
-              <span class="live-dot" aria-hidden="true"></span>
-              持续更新中
-            </span>
+  <!-- =====================================================================
+       FLOATING TOP BAR (Minimal Monochrome)
+       ===================================================================== -->
+  <header class="top-bar">
+    <button
+      id="brand-home-link"
+      class="brand-anchor"
+      type="button"
+      aria-label="回到第一份档案"
+      title="回到第一份档案"
+    >
+      <span class="brand-wordmark">EVERYDAYGAME</span>
+      <span class="brand-sublabel">MIT · 公益脑洞档案库</span>
+    </button>
+
+    <div class="top-bar-actions">
+      <div class="view-switch" role="group" aria-label="视图模式切换">
+        <button
+          id="btn-mode-3d"
+          class="view-switch-btn is-active"
+          type="button"
+          data-view-mode="3d"
+          aria-pressed="true"
+          title="三维空间档案模式"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 17 12 21l8-4"></path>
+            <path d="M4 12 12 16l8-4"></path>
+            <path d="M12 3 4 7l8 4 8-4-8-4Z"></path>
+          </svg>
+          <span>3D 档案</span>
+        </button>
+        <button
+          id="btn-mode-grid"
+          class="view-switch-btn"
+          type="button"
+          data-view-mode="grid"
+          aria-pressed="false"
+          title="平铺总览模式 (G)"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect>
+            <rect x="13.5" y="3.5" width="7" height="7" rx="1.5"></rect>
+            <rect x="3.5" y="13.5" width="7" height="7" rx="1.5"></rect>
+            <rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span>平铺总览</span>
+        </button>
+      </div>
+
+      <a
+        class="glass-pill glass-pill-icon"
+        href="https://github.com/space-spacee-clamation/EveryDayGame"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="访问 GitHub 开源仓库"
+        title="GitHub 开源仓库 (MIT License)"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C6.475 2 2 6.475 2 12c0 4.425 2.862 8.163 6.838 9.488.5.087.687-.213.687-.476 0-.237-.012-1.024-.012-1.862-2.513.462-3.163-.613-3.363-1.175-.112-.288-.6-1.175-1.025-1.413-.35-.187-.85-.65-.012-.662.787-.013 1.35.725 1.537 1.025.9 1.512 2.338 1.087 2.913.825.087-.65.35-1.087.637-1.337-2.225-.25-4.55-1.113-4.55-4.938 0-1.087.388-1.987 1.025-2.687-.1-.25-.45-1.275.1-2.65 0 0 .837-.263 2.75 1.025A9.3 9.3 0 0 1 12 6.8c.85 0 1.7.112 2.5.337 1.912-1.3 2.75-1.025 2.75-1.025.55 1.375.2 2.4.1 2.65.637.7 1.025 1.588 1.025 2.688 0 3.837-2.338 4.687-4.563 4.937.363.313.675.913.675 1.85 0 1.338-.012 2.413-.012 2.75 0 .263.187.575.687.475A10.013 10.013 0 0 0 22 12c0-5.525-4.475-10-10-10Z" />
+        </svg>
+      </a>
+
+      <button
+        class="glass-pill glass-pill-icon js-theme-toggle"
+        type="button"
+        aria-label="切换炭黑 / 砂石主题"
+        title="切换炭黑 / 砂石主题"
+      >
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2.5v2M12 19.5v2M5.28 5.28l1.42 1.42M17.3 17.3l1.42 1.42M2.5 12h2M19.5 12h2M5.28 18.72l1.42-1.42M17.3 6.7l1.42-1.42"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       CONTEXTUAL FLOATING FROSTED-GLASS INFO HUD
+       ===================================================================== -->
+  <aside id="archive-hud" class="archive-hud glass-surface" aria-live="polite" aria-label="当前聚焦档案信息">
+    <div id="hud-content" class="hud-content"></div>
+  </aside>
+
+  <!-- =====================================================================
+       FLOATING BOTTOM INDEX SCRUBBER
+       ===================================================================== -->
+  <nav id="archive-scrubber" class="scrubber-dock" aria-label="档案索引导航">
+    <div class="scrubber-bar">
+      <button id="btn-scrubber-prev" class="scrubber-step" type="button" aria-label="上一份档案" title="上一份档案 (← / ↑)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6"></path>
+        </svg>
+      </button>
+
+      <div id="scrubber-ticks" class="scrubber-ticks" role="tablist" aria-label="档案槽位刻度"></div>
+
+      <span id="scrubber-counter" class="scrubber-counter">001 / 012</span>
+
+      <button id="btn-scrubber-next" class="scrubber-step" type="button" aria-label="下一份档案" title="下一份档案 (→ / ↓)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m9 18 6-6-6-6"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="scrubber-hint">
+      <span>滚轮 · 拖拽 · 方向键翻阅</span>
+      <span class="scrubber-hint-sep scrubber-hint-extra" aria-hidden="true">·</span>
+      <span class="scrubber-hint-extra">MIT License · 公益开源</span>
+    </div>
+  </nav>
+
+  <!-- =====================================================================
+       FLAT OVERVIEW GRID OVERLAY (Practical Index -> Extract in 3D)
+       ===================================================================== -->
+  <section id="view-grid" class="grid-overlay" hidden aria-label="档案平铺总览">
+    <div class="grid-scroll">
+      <div class="grid-container">
+        <div class="grid-header">
+          <div>
+            <p class="grid-eyebrow">ARCHIVE INDEX · FLAT OVERVIEW</p>
+            <h2 class="grid-heading">全部档案总览</h2>
           </div>
-          <p class="section-sub" id="gallery-subtitle">
-            收集有趣的灵感，用 AI 打磨成纯静态 HTML 小游戏 · 匿名打开即玩
+          <p id="grid-subtitle" class="grid-subtitle">
+            点击任意一份档案，将自动切回 3D 档案廊并将其单独抽出展示
           </p>
         </div>
 
-        <div class="filter-controls">
-          <div id="filter-pills" class="filter-pills" role="tablist" aria-label="按灵感来源筛选"></div>
-          <label class="sr-only" for="sort-select">排序方式</label>
-          <select id="sort-select" class="sort-select" aria-label="排序方式">
-            <option value="newest">最新发布 ↓</option>
-            <option value="oldest">最早发布 ↑</option>
-            <option value="unplayed">未玩优先</option>
-          </select>
-        </div>
-      </section>
-
-      <section id="games-grid" class="games-grid" aria-live="polite"></section>
-
-      <section id="empty-state" class="empty-state" hidden>
-        <h2 class="empty-state-title" id="empty-state-title">没有找到匹配的小游戏</h2>
-        <p class="empty-state-desc" id="empty-state-desc">换个关键词，或重置筛选条件看看全部作品。</p>
-        <button id="btn-reset-filters" class="btn" type="button">重置筛选</button>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="container footer-inner">
-        <span>EveryDayGame · 纯静态 HTML 小游戏与灵感档案馆 · 免登录、无追踪</span>
-        <div class="footer-links">
-          <span id="footer-theme-label">当前主题：暖白策展</span>
-        </div>
+        <div id="grid-cards" class="grid-cards" role="list"></div>
       </div>
-    </footer>
-  </div>
+    </div>
+  </section>
 
   <!-- =====================================================================
-       DETAIL VIEW (Playable Stage + Inspiration Panel)
+       FROSTED-GLASS PLAYABLE STAGE OVERLAY
        ===================================================================== -->
-  <div id="view-detail" hidden>
-    <header class="detail-header">
-      <div class="container detail-header-inner">
-        <button id="btn-back-home" class="btn btn-ghost btn-sm" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <section id="view-stage" class="stage-overlay" hidden role="dialog" aria-modal="true" aria-label="游戏游玩舞台">
+    <header class="stage-header">
+      <div class="stage-header-left">
+        <button id="btn-stage-back" class="glass-pill" type="button" title="返回三维档案库 (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m15 18-6-6 6-6"></path>
           </svg>
-          <span>返回游戏库</span>
-          <span class="kbd btn-label-hide-sm">Esc</span>
+          <span>返回档案库</span>
         </button>
 
-        <div class="detail-nav-group">
-          <button id="btn-prev-game" class="btn btn-sm" type="button" title="上一款 (J)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m15 18-6-6 6-6"></path>
-            </svg>
-            <span class="btn-label-hide-sm">上一款</span>
-          </button>
-          <button id="btn-next-game" class="btn btn-sm" type="button" title="下一款 (K)">
-            <span class="btn-label-hide-sm">下一款</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="m9 18 6-6-6-6"></path>
-            </svg>
-          </button>
-          <button id="btn-random-detail" class="btn btn-sm" type="button" title="随便来一局">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
-              <circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"></circle>
-              <circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"></circle>
-              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle>
-            </svg>
-            <span class="btn-label-hide-sm">随机</span>
-          </button>
-          <button class="btn btn-icon btn-sm js-theme-toggle" type="button" aria-label="切换明暗配色" title="切换明亮 / 夜间配色">
-            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"></path>
-            </svg>
-            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"></path>
-            </svg>
-          </button>
+        <span class="stage-header-divider" aria-hidden="true"></span>
+
+        <div class="stage-heading">
+          <span id="stage-issue" class="stage-issue">#01</span>
+          <h1 id="stage-title" class="stage-title">游戏标题</h1>
         </div>
+      </div>
+
+      <div class="stage-header-actions">
+        <button id="btn-stage-restart" class="glass-pill" type="button" title="重新开始">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span class="pill-label-hide-xs">重开</span>
+        </button>
+
+        <button id="btn-stage-mute" class="glass-pill" type="button" aria-pressed="false" title="静音切换">
+          <svg id="icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4V5Z"></path>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"></path>
+          </svg>
+          <svg id="icon-vol-off" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 5 6 9H2v6h4l5 4V5Z"></path>
+            <path d="m22 9-6 6M16 9l6 6"></path>
+          </svg>
+          <span id="label-stage-mute" class="pill-label-hide-xs">静音</span>
+        </button>
+
+        <a
+          id="btn-stage-newtab"
+          class="glass-pill"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="在新标签页独立游玩"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 4h6v6"></path>
+            <path d="M10 14 20 4"></path>
+            <path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"></path>
+          </svg>
+          <span class="pill-label-hide-xs">独立窗口</span>
+        </a>
+
+        <button id="btn-stage-fullscreen" class="glass-pill" type="button" title="全屏游玩">
+          <svg id="icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"></path>
+          </svg>
+          <svg id="icon-fs-exit" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"></path>
+          </svg>
+          <span id="label-stage-fullscreen" class="pill-label-hide-xs">全屏</span>
+        </button>
+
+        <button id="btn-stage-inspector" class="glass-pill" type="button" aria-pressed="true" title="展开或收起灵感与玩法面板">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+            <path d="M15 4v16"></path>
+          </svg>
+          <span class="pill-label-hide-xs">灵感档案</span>
+        </button>
       </div>
     </header>
 
-    <main class="container detail-main">
-      <div class="detail-layout">
-        <!-- Left: Playable Game Stage -->
-        <section class="stage-column" aria-label="游戏游玩舞台">
-          <div id="stage-shell" class="stage-shell">
-            <div id="stage-viewport" class="stage-viewport">
-              <div id="stage-loading" class="stage-loading">
-                <div class="spinner" aria-hidden="true"></div>
-                <span>正在加载游戏舞台…</span>
-              </div>
-              <iframe
-                id="stage-iframe"
-                class="stage-iframe"
-                title="小游戏游玩画布"
-                allow="autoplay; fullscreen; gamepad; pointer-lock"
-                allowfullscreen
-              ></iframe>
+    <div id="stage-body" class="stage-body">
+      <div class="stage-theater">
+        <div id="stage-shell" class="stage-shell">
+          <div id="stage-viewport" class="stage-viewport">
+            <div id="stage-loading" class="stage-loading">
+              <div class="spinner" aria-hidden="true"></div>
+              <span>LOADING STAGE</span>
             </div>
-
-            <div class="stage-toolbar">
-              <div class="stage-toolbar-group">
-                <button id="btn-stage-restart" class="btn btn-sm" type="button" title="重新开始 (R)">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                    <path d="M3 3v5h5"></path>
-                  </svg>
-                  <span>重开</span>
-                </button>
-                <button id="btn-stage-mute" class="btn btn-sm" type="button" aria-pressed="false" title="静音切换 (M)">
-                  <svg id="icon-vol-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M11 5 6 9H2v6h4l5 4V5Z"></path>
-                    <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
-                    <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"></path>
-                  </svg>
-                  <svg id="icon-vol-off" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M11 5 6 9H2v6h4l5 4V5Z"></path>
-                    <path d="m22 9-6 6M16 9l6 6"></path>
-                  </svg>
-                  <span id="label-stage-mute">声音</span>
-                </button>
-                <a id="btn-stage-newtab" class="btn btn-sm" href="#" target="_blank" rel="noopener noreferrer" title="在新标签页独立游玩">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 4h6v6"></path>
-                    <path d="M10 14 20 4"></path>
-                    <path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"></path>
-                  </svg>
-                  <span class="btn-label-hide-sm">独立窗口</span>
-                </a>
-              </div>
-
-              <div class="stage-toolbar-group">
-                <button id="btn-stage-share" class="btn btn-sm" type="button" title="复制作品链接">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.9"></path>
-                    <path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.1"></path>
-                  </svg>
-                  <span>分享</span>
-                </button>
-                <button id="btn-stage-fullscreen" class="btn btn-primary btn-sm" type="button" title="全屏游玩 (F)">
-                  <svg id="icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"></path>
-                  </svg>
-                  <svg id="icon-fs-exit" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M8 3v3a2 2 0 0 1-2 2H3M21 8h-3a2 2 0 0 1-2-2V3M3 16h3a2 2 0 0 1 2 2v3M16 21v-3a2 2 0 0 1 2-2h3"></path>
-                  </svg>
-                  <span id="label-stage-fullscreen">全屏</span>
-                </button>
-              </div>
-            </div>
+            <iframe
+              id="stage-iframe"
+              class="stage-iframe"
+              title="小游戏游玩画布"
+              allow="autoplay; fullscreen; gamepad; pointer-lock"
+              allowfullscreen
+            ></iframe>
           </div>
-
-          <div class="stage-footnote">
-            <span>点击画面即可开始操作键盘 / 鼠标</span>
-            <div class="shortcut-hints" aria-label="快捷键提示">
-              <span class="shortcut-hint"><span class="kbd">R</span> 重开</span>
-              <span class="shortcut-hint"><span class="kbd">M</span> 静音</span>
-              <span class="shortcut-hint"><span class="kbd">F</span> 全屏</span>
-              <span class="shortcut-hint"><span class="kbd">J</span>/<span class="kbd">K</span> 切换作品</span>
-            </div>
-          </div>
-        </section>
-
-        <!-- Right: Game Info & Inspiration Archive -->
-        <aside id="detail-info" class="info-column" aria-label="游戏介绍与灵感来源"></aside>
+        </div>
       </div>
-    </main>
-  </div>
+
+      <aside id="stage-inspector" class="stage-inspector" aria-label="灵感档案与玩法说明"></aside>
+    </div>
+  </section>
 
   <!-- =====================================================================
-       LIGHTBOX MODAL (For Pasted Inspiration Screenshots)
+       FROSTED LIGHTBOX MODAL (Inspiration Screenshots)
        ===================================================================== -->
   <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="灵感截图预览">
     <div class="lightbox-bar">
       <span id="lightbox-counter" class="lightbox-counter">1 / 1</span>
       <button id="lightbox-close" class="lightbox-btn" type="button" aria-label="关闭大图预览 (Esc)">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
           <path d="M18 6 6 18M6 6l12 12"></path>
         </svg>
       </button>
     </div>
 
     <button id="lightbox-prev" class="lightbox-btn lightbox-nav lightbox-prev" type="button" aria-label="上一张截图">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="m15 18-6-6 6-6"></path>
       </svg>
     </button>
@@ -317,13 +308,13 @@
     </div>
 
     <button id="lightbox-next" class="lightbox-btn lightbox-nav lightbox-next" type="button" aria-label="下一张截图">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="m9 18 6-6-6-6"></path>
       </svg>
     </button>
   </div>
 
-  <!-- Toast -->
+  <!-- Minimal Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="./assets/js/app.js"></script>

@@ -1,5 +1,5 @@
 /**
- * Game stage controller: iframe lifecycle, theme/mute bridge, restart, and fullscreen.
+ * Game stage controller: iframe lifecycle, EDG host bridge, restart, and fullscreen.
  */
 
 import { resolveGameAsset } from "./utils.js";
@@ -13,9 +13,8 @@ export class GameStage {
     this.onFullscreenChange = onFullscreenChange;
 
     this.currentGame = null;
-    this.theme = "light";
+    this.theme = "dark";
     this.muted = false;
-    this.loadToken = 0;
 
     this.iframeEl.addEventListener("load", () => {
       if (!this.currentGame) return;
@@ -35,9 +34,8 @@ export class GameStage {
 
   load(game, { theme, muted }) {
     this.currentGame = game;
-    this.theme = theme;
+    this.theme = theme === "light" ? "light" : "dark";
     this.muted = Boolean(muted);
-    this.loadToken += 1;
 
     const aspect = game.aspectRatio || "16 / 9";
     this.viewportEl.style.setProperty("--stage-aspect", aspect);
@@ -74,8 +72,8 @@ export class GameStage {
   }
 
   setTheme(theme) {
-    this.theme = theme;
-    this.post({ type: "EDG_THEME", theme });
+    this.theme = theme === "light" ? "light" : "dark";
+    this.post({ type: "EDG_THEME", theme: this.theme });
   }
 
   setMuted(muted) {

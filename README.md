@@ -1,17 +1,34 @@
-# EveryDayGame · 脑洞小游戏收藏馆
+# EveryDayGame · 公益脑洞档案库
 
-> 收集有趣的互联网点子与日常脑洞，用 AI 打磨成有一定完成度的纯静态 HTML 小游戏合集。  
-> **免登录 · 匿名访问 · 打开即玩 · 附每一款作品的灵感溯源截图。**
+> 遵循 **MIT 开源协议** 的公益静态小游戏档案库。  
+> 收集网友的奇思妙想，用 AI 与代码打磨成**免登录、无广告、打开即玩**的纯静态 HTML 小游戏，并保留每一款作品的灵感档案。
 
-## 特性概览
+- **开源仓库**：[space-spacee-clamation/EveryDayGame](https://github.com/space-spacee-clamation/EveryDayGame)
+- **开源协议**：MIT License (`Copyright (c) 2026 空格空格感叹号`)
 
-- **零构建纯静态架构**：原生 HTML / CSS / ES Modules，推送到 `main` 即可直接由 GitHub Pages 静态托管，无后端、无数据库、无评论与登录打扰。
-- **双主题策展配色**：
-  - **明亮配色（美术馆暖白策展风）**：暖白纸底 `#F7F6F2` + 纯白卡片 `#FFFFFF` + 炭墨主字 `#1A1918` + 朱砂强调 `#E04F26`
-  - **夜间配色（暗室暖炭策展风）**：哑光暖炭 `#131312` + 暗室卡片 `#1C1B19` + 暖象牙字 `#F2EFE9` + 暖朱砂 `#EC633B`
-- **沉浸游玩舞台**：详情页左栏为自适应 HTML5 / Canvas / Three.js 舞台，内置**重开 (`R`)**、**静音 (`M`)**、**独立窗口**、**复制分享链接**与**全屏 (`F`)**。
-- **截图优先的灵感归档**：支持直接把原帖截图放进游戏目录的 `inspiration/` 文件夹，自动收录并在详情页右侧以相框展示，支持**灯箱放大 (`Lightbox`)**与夜间轻柔降眩。
-- **匿名本机体验增强**：仅通过 `localStorage` 在本机记录主题偏好与「已玩过 / 最近游玩」历史，配合 `⌘K` / `Ctrl+K` 快捷搜索（支持穿透检索灵感原句与作者）。
+---
+
+## 设计与架构特性
+
+- **交互式三维毛玻璃档案库 + 平铺总览双模式（Three.js）**：
+  - 全屏 WebGL 三维挂式档案长廊，错位顶部索引耳标、高分屏动态 Canvas 档案面板、极简导轨与微尘氛围。
+  - 临界阻尼弹簧物理 + 速度驱动行波上下起伏 + 聚焦档案自动高位抽出，支持滚轮、拖拽划动、点击拾取与方向键翻阅。
+  - **平铺总览 → 3D 单独抽出**：顶栏一键切换「3D 档案 / 平铺总览」（快捷键 `G`），平铺模式下可快速浏览全部档案，点击任意一张后自动切回 3D 档案廊并以波浪动效将其单独拎出聚焦。
+  - **3D 侧边灵感档案面板**：选中任意作品时，右侧悬浮毛玻璃面板直接呈现**原帖截图（支持点开灯箱放大）、网友原始主点子、出处署名、简介与启动游玩入口**；虚位以待槽位则保留纯净站内展示，不强制跳转外链。
+- **建筑感暖单色双主题 × 双层毛玻璃**：
+  - **炭黑 × 烟熏棕褐（默认暗色）**：哑光炭黑空间 `#11100F`、温润棕褐高光 `#B8A38D`、骨白文字 `#F1ECE4` 与通透毛玻璃浮层。
+  - **灰白 × 暖砂石（亮色切换）**：暖石膏灰白 `#EAE5DD`、深咖炭墨 `#1A1816` 与柔和暖褐点缀 `#7A6A5B`。
+- **沉浸毛玻璃游玩舞台**：
+  - 点击已发布作品即可在毛玻璃剧场层即刻游玩（同时自动暂停后台 3D 渲染以释放全部 GPU/CPU 性能）。
+  - 内置**重开**、**静音**、**独立窗口**、**全屏**与可收放的侧边**灵感档案**面板，支持原帖截图自动收录与全屏灯箱放大，并完整保留 `?game=<slug>` 深链与 `EDG_INIT` / `EDG_THEME` / `EDG_MUTE` 宿主通信协议。
+- **零构建纯静态自包含**：
+  - 原生 HTML / CSS / ES Modules + 本地内置 Three.js (`v0.170.0`)，全部采用相对路径，离线可运行，推送至 `main` 即可直接托管于 GitHub Pages 子路径。
+
+---
+
+## 当前开馆状态
+
+仓库以**纯净 0 演示作品**状态启程：`games/registry.json` 当前为空列表，首页三维档案库将直接展示 `#001`–`#012` **虚位以待**档案位，等待第一位网友的脑洞成为 `#01` 号正式馆藏！
 
 ---
 
@@ -19,30 +36,33 @@
 
 ```text
 EveryDayGame/
-├── index.html                  # 主站入口（首页陈列 + 详情游玩页 SPA）
-├── .nojekyll                   # 禁用 GitHub Pages Jekyll 构建
-├── package.json                # 脚本入口（零第三方依赖）
+├── index.html                               # 主站入口（三维档案库 + 毛玻璃游玩舞台）
+├── .nojekyll                                # 禁用 GitHub Pages Jekyll 构建
+├── LICENSE                                  # MIT License
+├── package.json                             # 本地预览与索引同步脚本（零第三方依赖）
 ├── assets/
 │   ├── css/
-│   │   ├── tokens.css          # 明亮 / 夜间双主题设计变量
-│   │   └── app.css             # 全站布局、详情舞台与灯箱样式
+│   │   ├── tokens.css                       # 炭黑 / 砂石双主题单色与毛玻璃设计变量
+│   │   └── app.css                          # 悬浮 HUD、索引条、舞台与灯箱样式
 │   ├── js/
-│   │   ├── app.js              # 路由、筛选、搜索、灯箱与快捷键
-│   │   ├── stage.js            # iframe 舞台、全屏与宿主通信桥
-│   │   ├── store.js            # 匿名 localStorage 偏好与记录
-│   │   └── utils.js            # 工具函数
-│   └── img/favicon.svg
+│   │   ├── archive-scene.js                 # Three.js 三维档案库与弹簧行波物理引擎
+│   │   ├── app.js                           # 主控调度、深链路由、舞台与灯箱
+│   │   ├── stage.js                         # iframe 舞台、全屏与 EDG 宿主通信桥
+│   │   ├── store.js                         # 本地主题与静音偏好（localStorage）
+│   │   └── utils.js                         # 格式化与相对路径解析工具
+│   ├── vendor/
+│   │   └── three.module.min.js              # 本地内置 Three.js v0.170.0 ESM
+│   └── img/
+│       └── favicon.svg                      # 暖单色档案图标
 ├── games/
-│   ├── registry.json           # 全局作品清单（由 npm run sync 自动生成）
-│   ├── _template/              # 新游戏标准模板
-│   ├── 001-microwave-paradox/  # 示例作品 #01（单张灵感截图）
-│   └── 002-office-escape/      # 示例作品 #02（多张灵感截图自动发现）
+│   ├── registry.json                        # 自动生成的作品索引（由 npm run sync 同步）
+│   └── _template/                           # 新游戏标准脚手架模板
 ├── scripts/
-│   ├── dev.mjs                 # 零依赖本地静态开发服务器
-│   ├── build-registry.mjs      # 扫描校验 meta.json 并生成 registry.json
-│   └── new-game.mjs            # 一键初始化新游戏目录脚手架
+│   ├── dev.mjs                              # 零依赖本地静态开发服务器
+│   ├── build-registry.mjs                   # 扫描校验 meta.json 并更新 registry.json
+│   └── new-game.mjs                         # 一键初始化新游戏目录脚手架
 └── docs/
-    └── GAME_SPEC.md            # 新游戏扩展格式与接入规范（必读）
+    └── GAME_SPEC.md                         # 新游戏接入与宿主通信规范
 ```
 
 ---
@@ -55,22 +75,14 @@ EveryDayGame/
 # 本地启动预览（默认 http://127.0.0.1:4173/）
 npm run dev
 
-# 一键新建一款小游戏脚手架
-npm run new-game -- 003-my-idea --title "我的新脑洞" --platform "贴吧"
+# 一键初始化第一款新游戏脚手架
+npm run new-game -- 001-my-idea --title "我的新脑洞" --platform "GitHub"
 
 # 校验所有游戏目录并重新生成 games/registry.json
 npm run sync
 
-# 仅校验不写入（适合提交前检查）
+# 仅校验不写入（提交前检查）
 npm run validate
 ```
 
-详细的后续新游戏目录结构、`meta.json` 字段说明、灵感截图放置方式及 AI 协作规范，请阅读：  
-👉 [`docs/GAME_SPEC.md`](./docs/GAME_SPEC.md)
-
----
-
-## 示例作品说明
-
-仓库初始化时内置了 2 款可实际游玩的示例作品（`001-microwave-paradox`、`002-office-escape`），方便你立刻验证首页筛选、详情游玩、全屏、静音同步、双主题与灵感截图灯箱效果。  
-当你准备好上架自己的正式作品时，直接删除这两个文件夹并执行 `npm run sync` 即可清空。
+详细的新游戏目录规范、`meta.json` 字段说明、灵感截图放置方式及宿主通信协议，请参阅 [`docs/GAME_SPEC.md`](./docs/GAME_SPEC.md)。
