@@ -223,31 +223,53 @@ function renderHud(item, { animate = true } = {}) {
 
     const shotsHtml = shots.length
       ? `
-        <div class="hud-shots ${shots.length === 1 ? "is-single" : ""}">
-          ${shots
-            .slice(0, 3)
-            .map((shot, idx) => {
-              const extraCount = idx === 2 && shots.length > 3 ? shots.length - 3 : 0;
-              return `
-                <button
-                  class="hud-shot-btn"
-                  type="button"
-                  data-hud-shot-index="${idx}"
-                  aria-label="放大查看原始点子截图 ${idx + 1}"
-                >
-                  <img
-                    class="hud-shot-img"
-                    src="${escapeHtml(shot.src)}"
-                    alt="${escapeHtml(shot.caption || `${game.title} 原始灵感截图 ${idx + 1}`)}"
-                    loading="lazy"
-                  />
-                  <span class="hud-shot-badge">${
-                    extraCount > 0 ? `+${extraCount}` : "原图"
-                  }</span>
-                </button>
-              `;
-            })
-            .join("")}
+        <div class="hud-shots-stage">
+          <button
+            class="hud-shot-hero"
+            type="button"
+            data-hud-shot-index="0"
+            aria-label="放大查看原始点子截图 1"
+          >
+            <img
+              class="hud-shot-hero-img"
+              src="${escapeHtml(shots[0].src)}"
+              alt="${escapeHtml(shots[0].caption || `${game.title} 原始灵感截图 1`)}"
+              loading="lazy"
+            />
+            <span class="hud-shot-badge">${
+              shots.length > 1 ? `共 ${shots.length} 张 · 点击放大` : "点击放大原图"
+            }</span>
+          </button>
+          ${
+            shots.length > 1
+              ? `
+            <div class="hud-shots-strip">
+              ${shots
+                .slice(0, 4)
+                .map((shot, idx) => {
+                  const extraCount = idx === 3 && shots.length > 4 ? shots.length - 4 : 0;
+                  return `
+                    <button
+                      class="hud-shot-thumb-btn ${idx === 0 ? "is-first" : ""}"
+                      type="button"
+                      data-hud-shot-index="${idx}"
+                      aria-label="查看灵感截图 ${idx + 1}"
+                    >
+                      <img
+                        class="hud-shot-thumb-img"
+                        src="${escapeHtml(shot.src)}"
+                        alt="${escapeHtml(shot.caption || `灵感截图 ${idx + 1}`)}"
+                        loading="lazy"
+                      />
+                      ${extraCount > 0 ? `<span class="hud-shot-more">+${extraCount}</span>` : ""}
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          `
+              : ""
+          }
         </div>
       `
       : "";
@@ -331,8 +353,10 @@ function renderHud(item, { animate = true } = {}) {
 
           <div class="hud-shot-placeholder" aria-hidden="true">
             <span class="hud-shot-crosshair"></span>
-            <span class="hud-shot-placeholder-title">原帖截图 / 灵感草图归档位</span>
-            <span class="hud-shot-placeholder-sub">支持点击放大查看原图</span>
+            <span class="hud-shot-corners"></span>
+            <span class="hud-shot-placeholder-eyebrow">INSPIRATION PREVIEW · 16:9</span>
+            <span class="hud-shot-placeholder-title">原帖截图 / 脑洞草图预览画框</span>
+            <span class="hud-shot-placeholder-sub">收录后直接在此大图预览 · 点击呼出灯箱看原图</span>
           </div>
 
           <blockquote class="hud-quote is-placeholder">“${escapeHtml(slotNote)}”</blockquote>

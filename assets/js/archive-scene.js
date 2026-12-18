@@ -1180,8 +1180,8 @@ export class ArchiveScene {
 
     // 5. Update every 3D dossier slab in the archive corridor
     const dynamicSpacing = BASE_SPACING + this.waveEnergy * 0.14;
-    const baseYaw = this.isMobile ? 0.02 : 0.07;
-    const focusYawBoost = this.isMobile ? 0.04 : 0.14;
+    const baseYaw = this.isMobile ? 0.02 : -0.055;
+    const focusYawBoost = this.isMobile ? 0.04 : -0.11;
 
     for (let i = 0; i < this.dossiers.length; i += 1) {
       const d = this.dossiers[i];
@@ -1234,7 +1234,7 @@ export class ArchiveScene {
         travelY -
         pastDropY;
 
-      const x = -focus * (this.isMobile ? 0 : 0.08) + travelX;
+      const x = focus * (this.isMobile ? 0 : 0.06) + travelX;
 
       d.group.position.set(x, y, z);
 
@@ -1324,15 +1324,16 @@ export class ArchiveScene {
     this.renderer.setSize(width, height, false);
 
     if (this.isMobile) {
-      // Center rack in upper ~56% above the docked mobile frosted HUD
+      // Center rack in upper ~52% above the docked mobile frosted HUD
       const narrowPull = Math.max(0, (0.95 - aspect) * 4.4);
       this.cameraBasePos.set(1.3, 2.08, 7.65 + narrowPull);
       this.cameraLookAt.set(0.0, -0.54, -1.7);
     } else {
-      // Compose rack cleanly left-of-center with comfortable left margin & clear HUD separation
-      const narrowPull = Math.max(0, (1.65 - aspect) * 2.4);
-      this.cameraBasePos.set(2.72, 1.98, 7.28 + narrowPull);
-      this.cameraLookAt.set(0.68, 0.24, -1.75);
+      // Angle softly from front-left so the popped-out active dossier hugs screen center (~10%-48%)
+      // while the long receding corridor & staggered tabs sweep cleanly into the open upper-left depth
+      const narrowPull = Math.max(0, (1.65 - aspect) * 2.5);
+      this.cameraBasePos.set(-0.58, 2.24, 8.75 + narrowPull);
+      this.cameraLookAt.set(2.68, 0.22, -1.75);
     }
   }
 
