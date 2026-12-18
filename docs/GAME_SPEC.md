@@ -126,38 +126,101 @@ games/
 
 ---
 
-## 5. 宿主 ↔ 游戏轻通信协议（全可选）
+## 5. 宿主通信协议与「欢乐豆」游戏内购接口（EDG SDK v2）
 
-**哪怕一个单文件 HTML 游戏完全不写下面的监听代码，也能正常游玩、重开与全屏。**  
-如果你希望小游戏能实时响应主站的「静音按钮」与「明亮 / 夜间配色切换」，只需在游戏内加入约 15 行代码：
+**哪怕一个单文件 HTML 游戏完全不接入下面的代码，也能正常游玩、重开与全屏。**  
+如果希望小游戏响应主站的**明暗主题 / 静音**，或接入全站通用的**「欢乐豆」本地虚拟货币（点击就送、零真钱内购）**来实现奖励发放、局内消费、皮肤/道具内购解锁，只需在 `games/<slug>/index.html` 中引入一行相对路径脚本：
 
-```js
-// 1. 读取初始 URL 参数（开屏即生效，无闪烁）
-const params = new URLSearchParams(location.search);
-const host = {
-  theme: params.get("theme") === "dark" ? "dark" : "light",
-  muted: params.get("muted") === "1",
-};
-
-// 2. 监听主站动态切换消息
-window.addEventListener("message", (event) => {
-  const msg = event.data;
-  if (!msg || typeof msg !== "object") return;
-
-  if (msg.type === "EDG_INIT") {
-    if (msg.theme) host.theme = msg.theme;
-    if (typeof msg.muted === "boolean") host.muted = msg.muted;
-  } else if (msg.type === "EDG_THEME") {
-    host.theme = msg.theme === "dark" ? "dark" : "light";
-    // 在此更新游戏配色...
-  } else if (msg.type === "EDG_MUTE") {
-    host.muted = Boolean(msg.muted);
-    // 在此静音/恢复你的 WebAudio 或 BGM...
-  }
-});
+```html
+<script src="../../assets/js/edg-sdk.js"></script>
 ```
 
-> 说明：对于原生 `<audio>` / `<video>` 标签，主站点击静音时也会尝试自动同步设置 `.muted` 属性；使用 WebAudio API 合成音效的游戏通过监听 `EDG_MUTE` 即可完美静音。
+> **为什么推荐直接引入 `edg-sdk.js`？**
+> - **舞台内 & 独立窗口双模式无缝兼容**：在主站 `<iframe>` 舞台内走宿主 `postMessage` 并呼出主站统一毛玻璃结账/领豆弹窗；用户点「独立窗口」脱离主站时，SDK 自动回退到同源 `localStorage`（`edg_beans_wallet_v1`）并内置轻量结账/领豆弹窗，业务代码一行不用改。
+> - **跨游戏 & 跨标签页实时同步**：所有作品共享同一份本地欢乐豆余额，且永久内购解锁记录按 `slug` 自动隔离。
+
+### 5.1 快捷接入示例（推荐）
+
+```html
+<script src="../../assets/js/edg-sdk.js"></script>
+<script>
+  const { beans } = window.EDG;
+
+  // 1. 监听明暗主题、静音与欢乐豆余额变化
+  EDG.onThemeChange((theme) => { /* "dark" | "light" */ });
+  EDG.onMuteChange((muted) => { /* true | false */ });
+  beans.onChange(({ balance, delta, reason, entitlements }) => {
+    console.log("最新欢乐豆:", balance, "变动:", delta, reason);
+  });
+
+  // 2. 通关 / 成就发放欢乐豆（传 onceId 可防止同一成就重复刷豆）
+  await beans.earn(100, "首次通关奖励", { onceId: "first_clear" });
+
+  // 3. 统一游戏内购弹窗（推荐：支持永久解锁 & 消耗品，余额不足自动提供一键 ¥0 补豆）
+  const buySkin = await beans.purchase({
+    itemId: "skin_gold",
+    name: "鎏金皮肤",
+    price: 500,
+    description: "永久解锁专属外观，仅需购买一次。",
+    consumable: false, // false = 永久解锁（再次购买不重复扣费）
+    confirm: true,     // true = 呼出主站统一毛玻璃内购确认弹窗
+  });
+  if (buySkin.ok) {
+    // 发放商品（可通过 beans.hasItem("skin_gold") 在开局恢复已购状态）
+  }
+
+  // 4. 高频快捷扣豆（无弹窗，适合复活续命、抽卡十连、升级按钮）
+  const revive = await beans.spend(50, "原地复活", {
+    itemId: "revive",
+    openTopupOnShortage: true, // 余额不足时自动弹出免费领欢乐豆窗口
+  });
+  if (revive.ok) {
+    // 执行复活...
+  }
+
+  // 5. 在游戏内放一个「+ 免费领欢乐豆」按钮
+  beans.openFreeShop();
+</script>
+```
+
+### 5.2 `window.EDG.beans` 接口速查表
+
+| 方法 / 属性 | 返回值 | 说明 |
+| --- | --- | --- |
+| `EDG.theme` / `EDG.muted` / `EDG.slug` | `string \| boolean` | 当前主题（`"dark" \| "light"`）、静音状态与游戏 `slug` |
+| `EDG.onThemeChange(fn)` / `EDG.onMuteChange(fn)` | `() => void` | 监听主站主题或静音切换，返回取消订阅函数 |
+| `EDG.beans.getBalance()` | `number` | 同步获取当前本地欢乐豆余额（新访客初始 1,000 豆） |
+| `EDG.beans.onChange(fn)` | `() => void` | 监听余额与已购道具变化，回调 `{ balance, delta, reason, entitlements }` |
+| `EDG.beans.earn(amount, reason, opts?)` | `Promise<Result>` | 发放欢乐豆奖励；`opts.onceId` 可保证一次性成就只领一次；`opts.silent` 可隐藏主站 Toast |
+| `EDG.beans.purchase(item)` | `Promise<Result>` | **标准游戏内购接口**：参数 `{ itemId, name, price, description?, consumable = true, confirm = true }`；余额不足时弹窗内置「一键免费补豆并购买」 |
+| `EDG.beans.spend(amount, reason, opts?)` | `Promise<Result>` | 无弹窗即时扣豆；支持 `opts.itemId`、`opts.consumable`、`opts.openTopupOnShortage` |
+| `EDG.beans.hasItem(itemId)` | `boolean` | 查询当前游戏是否已购买过某道具（开局恢复永久解锁项用） |
+| `EDG.beans.getItemCount(itemId)` | `number` | 查询当前游戏某道具累计购买次数 |
+| `EDG.beans.getEntitlements()` | `Record<string, Item>` | 获取当前游戏下所有已购道具字典 |
+| `EDG.beans.openFreeShop(opts?)` | `Promise<Result>` | 呼出主站「欢乐豆补给中心（点击就送）」弹窗 |
+| `EDG.beans.claimFree(amount, reason?)` | `Promise<Result>` | 在游戏内直接点击免费领取指定数量欢乐豆 |
+
+**统一返回对象 `Result` 字段**：
+- 成功：`{ ok: true, balance, amount?, charged?, alreadyOwned?, itemId?, entitlements }`
+- 失败/取消：`{ ok: false, code, balance, shortage?, itemId?, entitlements }`
+  - 常见 `code`：`"CANCELLED"`（玩家取消内购）、`"INSUFFICIENT_BALANCE"`（余额不足）、`"ALREADY_CLAIMED"`（`onceId` 已领过）、`"INVALID_AMOUNT"`。
+
+### 5.3 底层 `postMessage` 协议（不引入 SDK 时也可直连）
+
+| 方向 | `type` | 关键字段 | 说明 |
+| --- | --- | --- | --- |
+| 宿主 → 游戏 | `EDG_INIT` | `theme, muted, slug, currency: { name, unit, balance, entitlements }` | iframe 加载完成初始化同步 |
+| 宿主 → 游戏 | `EDG_THEME` / `EDG_MUTE` | `theme` / `muted` | 动态切换主题或静音 |
+| 宿主 → 游戏 | `EDG_WALLET_UPDATE` | `balance, delta, reason, entitlements` | 任意余额或道具变化时广播给当前游戏 |
+| 游戏 → 宿主 | `EDG_WALLET_QUERY` | `requestId` | 查询余额与已购道具 |
+| 游戏 → 宿主 | `EDG_WALLET_EARN` | `requestId, amount, reason, onceId?, silent?` | 游戏发豆奖励 |
+| 游戏 → 宿主 | `EDG_WALLET_SPEND` | `requestId, amount, reason, itemId?, consumable?, openTopupOnShortage?` | 游戏无弹窗直接扣豆 |
+| 游戏 → 宿主 | `EDG_IAP_PURCHASE` | `requestId, itemId, itemName, price, description?, consumable?, confirm?` | 发起统一游戏内购结账流程 |
+| 游戏 → 宿主 | `EDG_WALLET_CLAIM_FREE` | `requestId, amount, reason?` | 直接免费领豆 |
+| 游戏 → 宿主 | `EDG_WALLET_OPEN_SHOP` | `reason?, shortage?` | 打开主站欢乐豆免费补给弹窗 |
+| 宿主 → 游戏 | `EDG_IAP_RESULT` | `requestId, ok, code?, balance, ...` | 对应 `requestId` 的异步响应 |
+
+> 说明：对于原生 `<audio>` / `<video>` 标签，主站点击静音时也会尝试自动同步设置 `.muted` 属性；使用 WebAudio API 合成音效的游戏通过监听 `EDG.onMuteChange` 或 `EDG_MUTE` 即可完美静音。
 
 ---
 
@@ -197,7 +260,7 @@ git push
 灵感点子是：【在这里粘贴你的点子描述或灵感截图】。
 
 请按规范完成：
-1. 在 games/00N-xxx/index.html 实现完整可玩、有完成度、带清晰胜负反馈与音效的小游戏（响应 EDG_THEME 和 EDG_MUTE，自适应舞台与全屏）。
+1. 在 games/00N-xxx/index.html 实现完整可玩、有完成度、带清晰胜负反馈与音效的小游戏（引入 ../../assets/js/edg-sdk.js，响应主题与静音，自适应舞台与全屏；如适合奖励/道具/皮肤/复活/抽卡玩法，可接入 window.EDG.beans 的 earn / purchase / spend / openFreeShop 欢乐豆内购接口）。
 2. 生成一张 16:9 的封面 cover.svg（或 cover.png）。
 3. 填写 games/00N-xxx/meta.json（含玩法说明、按键提示、灵感元数据）。
 4. 运行 npm run sync 验证并更新 games/registry.json。

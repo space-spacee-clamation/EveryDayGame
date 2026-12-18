@@ -8,6 +8,14 @@ import { ArchiveScene } from "./archive-scene.js";
 import { GameStage } from "./stage.js";
 import { getMuted, getTheme, setMuted, setTheme } from "./store.js";
 import {
+  CURRENCY_NAME,
+  CURRENCY_UNIT,
+  FREE_BEAN_PACKS,
+  formatBeans,
+  playBeanSound,
+  wallet,
+} from "./wallet.js";
+import {
   buildGameUrl,
   escapeHtml,
   formatDateMonth,
@@ -36,6 +44,9 @@ const state = {
     items: [],
     index: 0,
   },
+  walletModalOpen: false,
+  walletResetArmed: false,
+  pendingIap: null,
 };
 
 const els = {
@@ -45,6 +56,8 @@ const els = {
   btnMode3d: document.getElementById("btn-mode-3d"),
   btnModeGrid: document.getElementById("btn-mode-grid"),
   themeToggles: document.querySelectorAll(".js-theme-toggle"),
+  walletTriggers: document.querySelectorAll(".js-wallet-trigger"),
+  walletBalances: document.querySelectorAll(".js-wallet-balance"),
 
   archiveHud: document.getElementById("archive-hud"),
   hudContent: document.getElementById("hud-content"),
@@ -88,6 +101,34 @@ const els = {
   lightboxImg: document.getElementById("lightbox-img"),
   lightboxCaption: document.getElementById("lightbox-caption"),
 
+  walletModal: document.getElementById("wallet-modal"),
+  btnWalletClose: document.getElementById("btn-wallet-close"),
+  walletShortageBanner: document.getElementById("wallet-shortage-banner"),
+  walletModalBalance: document.getElementById("wallet-modal-balance"),
+  walletStatEarned: document.getElementById("wallet-stat-earned"),
+  walletStatSpent: document.getElementById("wallet-stat-spent"),
+  walletStatClaims: document.getElementById("wallet-stat-claims"),
+  btnWalletQuickClaim: document.getElementById("btn-wallet-quick-claim"),
+  walletPacksGrid: document.getElementById("wallet-packs-grid"),
+  walletLedgerList: document.getElementById("wallet-ledger-list"),
+  btnWalletReset: document.getElementById("btn-wallet-reset"),
+
+  iapModal: document.getElementById("iap-modal"),
+  btnIapClose: document.getElementById("btn-iap-close"),
+  iapEyebrow: document.getElementById("iap-eyebrow"),
+  iapItemName: document.getElementById("iap-item-name"),
+  iapGameBadge: document.getElementById("iap-game-badge"),
+  iapKindBadge: document.getElementById("iap-kind-badge"),
+  iapItemDesc: document.getElementById("iap-item-desc"),
+  iapPrice: document.getElementById("iap-price"),
+  iapBalance: document.getElementById("iap-balance"),
+  iapAfterLabel: document.getElementById("iap-after-label"),
+  iapAfterValue: document.getElementById("iap-after-value"),
+  iapShortageNote: document.getElementById("iap-shortage-note"),
+  btnIapCancel: document.getElementById("btn-iap-cancel"),
+  btnIapOpenShop: document.getElementById("btn-iap-open-shop"),
+  btnIapConfirm: document.getElementById("btn-iap-confirm"),
+
   toast: document.getElementById("toast"),
 };
 
@@ -97,6 +138,10 @@ let toastTimer = null;
 let hudPulseTimer = null;
 let stageHideTimer = null;
 let gridHideTimer = null;
+let walletHideTimer = null;
+let walletBumpTimer = null;
+let walletResetTimer = null;
+let iapHideTimer = null;
 
 function showToast(message) {
   els.toast.textContent = message;
@@ -169,6 +214,436 @@ function syncFullscreenUI(isFs) {
 function syncInspectorUI() {
   els.stageBody.classList.toggle("is-inspector-hidden", !state.inspectorOpen);
   els.btnStageInspector.setAttribute("aria-pressed", String(state.inspectorOpen));
+}
+
+/* ==========================================================================
+   Happy Beans (欢乐豆) Local Wallet, Free Supply Modal & Game IAP Checkout
+   ========================================================================== */
+function formatLedgerTime(ts) {
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  if (sameDay) return `今天 ${hh}:${mm}`;
+  const mo = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${mo}-${dd} ${hh}:${mm}`;
+}
+
+function getGameTitleBySlug(slug) {
+  if (!slug) return "";
+  const found = state.games.find((g) => g.slug === slug);
+  return found ? `${formatIssue(found.issue)} ${found.title}` : slug;
+}
+
+function spawnBeanFloat(text, anchorEl, clientX, clientY) {
+  const tag = document.createElement("span");
+  tag.className = "bean-float-tag";
+  tag.textContent = text;
+
+  let x = clientX;
+  let y = clientY;
+  if ((!x && !y) && anchorEl) {
+    const rect = anchorEl.getBoundingClientRect();
+    x = rect.left + rect.width / 2;
+    y = rect.top + 8;
+  }
+  tag.style.left = `${x || window.innerWidth / 2}px`;
+  tag.style.top = `${y || window.innerHeight / 2}px`;
+  document.body.appendChild(tag);
+  setTimeout(() => tag.remove(), 820);
+}
+
+function renderWalletPacks() {
+  els.walletPacksGrid.innerHTML = FREE_BEAN_PACKS.map(
+    (pack) => `
+      <button
+        class="wallet-pack-card"
+        type="button"
+        data-wallet-pack="${escapeHtml(pack.id)}"
+        aria-label="免费领取 ${escapeHtml(pack.title)}，获得 ${formatBeans(pack.amount)} 欢乐豆"
+      >
+        <div class="wallet-pack-top">
+          <span class="wallet-pack-badge">${escapeHtml(pack.badge)}</span>
+          <span class="wallet-pack-price">${escapeHtml(pack.priceLabel)} 免费领</span>
+        </div>
+        <div class="wallet-pack-amount">+${formatBeans(pack.amount)}<small>${CURRENCY_UNIT}</small></div>
+        <div class="wallet-pack-meta">
+          <span class="wallet-pack-title">${escapeHtml(pack.title)}</span>
+          <span class="wallet-pack-tagline">${escapeHtml(pack.tagline)}</span>
+        </div>
+      </button>
+    `
+  ).join("");
+}
+
+function renderWalletLedger(ledger) {
+  if (!Array.isArray(ledger) || ledger.length === 0) {
+    els.walletLedgerList.innerHTML = `<div class="wallet-ledger-empty">暂无欢乐豆收支记录</div>`;
+    return;
+  }
+
+  els.walletLedgerList.innerHTML = ledger
+    .slice(0, 20)
+    .map((entry) => {
+      const isSpend = entry.type === "spend";
+      const sign = isSpend ? "-" : "+";
+      const gameLabel = entry.gameSlug ? getGameTitleBySlug(entry.gameSlug) : "主站补给";
+      const sub = `${gameLabel} · ${formatLedgerTime(entry.ts)} · 余额 ${formatBeans(
+        entry.balanceAfter
+      )}`;
+      return `
+        <div class="wallet-ledger-item">
+          <div class="wallet-ledger-left">
+            <span class="wallet-ledger-reason">${escapeHtml(entry.reason)}</span>
+            <span class="wallet-ledger-sub">${escapeHtml(sub)}</span>
+          </div>
+          <span class="wallet-ledger-delta ${isSpend ? "is-minus" : "is-plus"}">
+            ${sign}${formatBeans(entry.amount)}
+          </span>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function syncWalletUI({ animate = false } = {}) {
+  const snap = wallet.getSnapshot();
+  const formatted = formatBeans(snap.balance);
+
+  els.walletBalances.forEach((el) => {
+    el.textContent = formatted;
+  });
+
+  if (els.walletModalBalance) {
+    els.walletModalBalance.textContent = formatted;
+    els.walletStatEarned.textContent = formatBeans(snap.totalEarned);
+    els.walletStatSpent.textContent = formatBeans(snap.totalSpent);
+    els.walletStatClaims.textContent = formatBeans(snap.freeClaimCount);
+    renderWalletLedger(snap.ledger);
+  }
+
+  if (animate) {
+    clearTimeout(walletBumpTimer);
+    els.walletTriggers.forEach((btn) => btn.classList.add("is-bumped"));
+    els.walletModalBalance?.classList.add("is-popping");
+    walletBumpTimer = setTimeout(() => {
+      els.walletTriggers.forEach((btn) => btn.classList.remove("is-bumped"));
+      els.walletModalBalance?.classList.remove("is-popping");
+    }, 320);
+  }
+
+  if (state.pendingIap) {
+    renderIapCheckoutContent();
+  }
+}
+
+function resetWalletResetGuard() {
+  state.walletResetArmed = false;
+  clearTimeout(walletResetTimer);
+  els.btnWalletReset.textContent = "重置为初始 1,000 豆";
+  els.btnWalletReset.classList.remove("is-confirming");
+}
+
+function openWalletModal({ shortage = 0, reason = "" } = {}) {
+  clearTimeout(walletHideTimer);
+  resetWalletResetGuard();
+  syncWalletUI({ animate: false });
+
+  if (shortage > 0) {
+    const label = reason ? `「${reason}」还差` : "本次内购还差";
+    els.walletShortageBanner.textContent = `${label} ${formatBeans(
+      shortage
+    )} 欢乐豆 — 点击下方任意档位即可 ¥0 免费补齐！`;
+    els.walletShortageBanner.hidden = false;
+  } else {
+    els.walletShortageBanner.hidden = true;
+  }
+
+  state.walletModalOpen = true;
+  els.walletModal.hidden = false;
+  requestAnimationFrame(() => {
+    els.walletModal.classList.add("is-visible");
+  });
+}
+
+function closeWalletModal() {
+  if (!state.walletModalOpen && els.walletModal.hidden) return;
+  state.walletModalOpen = false;
+  resetWalletResetGuard();
+  els.walletModal.classList.remove("is-visible");
+
+  clearTimeout(walletHideTimer);
+  walletHideTimer = setTimeout(() => {
+    if (!state.walletModalOpen) {
+      els.walletModal.hidden = true;
+    }
+  }, 260);
+}
+
+function handleFreeClaim(amount, reason, packId, anchorEl, event) {
+  const res = wallet.claimFree(amount, { reason, packId });
+  if (!res.ok) {
+    playBeanSound("deny", state.muted);
+    if (res.code === "BALANCE_CAP_REACHED") {
+      showToast("欢乐豆已达本地上限（999,999,999），先花一点吧！");
+    }
+    return;
+  }
+  playBeanSound("gain", state.muted);
+  spawnBeanFloat(
+    `+${formatBeans(res.amount)} 豆`,
+    anchorEl,
+    event?.clientX || 0,
+    event?.clientY || 0
+  );
+  if (els.walletShortageBanner && !els.walletShortageBanner.hidden) {
+    els.walletShortageBanner.hidden = true;
+  }
+  showToast(`公益免单 ¥0.00 · 到账 +${formatBeans(res.amount)} 欢乐豆`);
+}
+
+function renderIapCheckoutContent() {
+  const pending = state.pendingIap;
+  if (!pending) return;
+
+  const { item, game } = pending;
+  const price = Math.max(0, Math.floor(Number(item.price) || 0));
+  const balance = wallet.getBalance();
+  const shortage = Math.max(0, price - balance);
+  const consumable = item.consumable !== false;
+
+  els.iapEyebrow.textContent = "IN-GAME PURCHASE · 游戏内购";
+  els.iapItemName.textContent = item.itemName || item.itemId || "游戏内购商品";
+  els.iapGameBadge.textContent = game
+    ? `${formatIssue(game.issue)} ${game.title}`
+    : "当前作品";
+  els.iapKindBadge.textContent = consumable ? "消耗道具" : "永久解锁";
+
+  if (item.description) {
+    els.iapItemDesc.textContent = item.description;
+    els.iapItemDesc.hidden = false;
+  } else {
+    els.iapItemDesc.hidden = true;
+  }
+
+  els.iapPrice.textContent = `${formatBeans(price)} 欢乐豆`;
+  els.iapBalance.textContent = `${formatBeans(balance)} 欢乐豆`;
+
+  if (shortage > 0) {
+    const autoClaim = Math.max(1000, Math.ceil(shortage / 500) * 500);
+    els.iapAfterLabel.textContent = "当前差额";
+    els.iapAfterValue.textContent = `还差 ${formatBeans(shortage)} 欢乐豆`;
+    els.iapAfterValue.classList.add("is-accent");
+    els.iapShortageNote.hidden = false;
+    els.btnIapOpenShop.hidden = false;
+    els.btnIapConfirm.textContent = `免费领 +${formatBeans(autoClaim)} 豆并购买`;
+  } else {
+    els.iapAfterLabel.textContent = "支付后剩余";
+    els.iapAfterValue.textContent = `${formatBeans(balance - price)} 欢乐豆`;
+    els.iapAfterValue.classList.remove("is-accent");
+    els.iapShortageNote.hidden = true;
+    els.btnIapOpenShop.hidden = true;
+    els.btnIapConfirm.textContent = `确认支付 ${formatBeans(price)} 豆`;
+  }
+}
+
+function closeIapModal(resultPayload) {
+  const pending = state.pendingIap;
+  if (!pending) return;
+  state.pendingIap = null;
+
+  els.iapModal.classList.remove("is-visible");
+  clearTimeout(iapHideTimer);
+  iapHideTimer = setTimeout(() => {
+    if (!state.pendingIap) {
+      els.iapModal.hidden = true;
+    }
+  }, 240);
+
+  pending.resolve(resultPayload);
+}
+
+function openIapCheckout(item, game) {
+  if (state.pendingIap) {
+    closeIapModal({
+      ok: false,
+      code: "SUPERSEDED",
+      balance: wallet.getBalance(),
+      itemId: state.pendingIap.item.itemId || "",
+      entitlements: wallet.getGameEntitlements(state.pendingIap.game?.slug || ""),
+    });
+  }
+
+  clearTimeout(iapHideTimer);
+  return new Promise((resolve) => {
+    state.pendingIap = { item, game, resolve };
+    renderIapCheckoutContent();
+    els.iapModal.hidden = false;
+    requestAnimationFrame(() => {
+      els.iapModal.classList.add("is-visible");
+    });
+  });
+}
+
+function confirmPendingIap(event) {
+  const pending = state.pendingIap;
+  if (!pending) return;
+
+  const { item, game } = pending;
+  const price = Math.max(0, Math.floor(Number(item.price) || 0));
+  const itemName = item.itemName || item.itemId || "游戏内购商品";
+  const consumable = item.consumable !== false;
+  const shortage = Math.max(0, price - wallet.getBalance());
+
+  let autoClaimed = 0;
+  if (shortage > 0) {
+    autoClaimed = Math.max(1000, Math.ceil(shortage / 500) * 500);
+    const claimRes = wallet.claimFree(autoClaimed, {
+      reason: "内购一键补豆（¥0）",
+      packId: "iap_auto_topup",
+    });
+    if (!claimRes.ok) {
+      playBeanSound("deny", state.muted);
+      showToast("欢乐豆补领失败，请前往补给中心查看");
+      return;
+    }
+  }
+
+  const spendRes = wallet.spend(price, {
+    reason: `购买「${itemName}」`,
+    gameSlug: game?.slug || "",
+    itemId: item.itemId || "",
+    itemName,
+    consumable,
+  });
+
+  if (!spendRes.ok) {
+    playBeanSound("deny", state.muted);
+    renderIapCheckoutContent();
+    return;
+  }
+
+  playBeanSound(autoClaimed > 0 ? "gain" : "spend", state.muted);
+  if (autoClaimed > 0) {
+    spawnBeanFloat(
+      `+${formatBeans(autoClaimed)} 豆`,
+      els.btnIapConfirm,
+      event?.clientX || 0,
+      event?.clientY || 0
+    );
+    showToast(`免费补豆 +${formatBeans(autoClaimed)}，已购买「${itemName}」`);
+  } else {
+    showToast(`已购买「${itemName}」（-${formatBeans(price)} 欢乐豆）`);
+  }
+
+  closeIapModal(spendRes);
+}
+
+async function handleStageWalletRequest(type, msg, game) {
+  const slug = game?.slug || "";
+
+  if (type === "EDG_WALLET_QUERY") {
+    return {
+      ok: true,
+      balance: wallet.getBalance(),
+      entitlements: wallet.getGameEntitlements(slug),
+    };
+  }
+
+  if (type === "EDG_WALLET_OPEN_SHOP") {
+    openWalletModal({
+      shortage: Number(msg.shortage) || 0,
+      reason: msg.reason || "",
+    });
+    return { ok: true, balance: wallet.getBalance() };
+  }
+
+  if (type === "EDG_WALLET_CLAIM_FREE") {
+    const res = wallet.claimFree(msg.amount || 1000, {
+      reason: msg.reason || "游戏内免费领豆",
+    });
+    if (res.ok) {
+      playBeanSound("gain", state.muted);
+      showToast(`免费到账 +${formatBeans(res.amount)} 欢乐豆`);
+    }
+    return { ...res, entitlements: wallet.getGameEntitlements(slug) };
+  }
+
+  if (type === "EDG_WALLET_EARN") {
+    const res = wallet.earn(msg.amount, {
+      reason: msg.reason || "游戏奖励",
+      gameSlug: slug,
+      onceId: msg.onceId || "",
+    });
+    if (res.ok) {
+      playBeanSound("gain", state.muted);
+      if (!msg.silent) {
+        showToast(`+${formatBeans(res.amount)} 欢乐豆 · ${msg.reason || "游戏奖励"}`);
+      }
+    }
+    return { ...res, entitlements: wallet.getGameEntitlements(slug) };
+  }
+
+  if (type === "EDG_WALLET_SPEND") {
+    const res = wallet.spend(msg.amount, {
+      reason: msg.reason || "游戏消费",
+      gameSlug: slug,
+      itemId: msg.itemId || "",
+      itemName: msg.itemName || msg.reason || "游戏消费",
+      consumable: msg.consumable !== false,
+    });
+    if (res.ok) {
+      if (!res.alreadyOwned && !msg.silent) {
+        playBeanSound("spend", state.muted);
+      }
+    } else if (res.code === "INSUFFICIENT_BALANCE") {
+      playBeanSound("deny", state.muted);
+      if (msg.openTopupOnShortage) {
+        openWalletModal({
+          shortage: res.shortage,
+          reason: msg.reason || "",
+        });
+      }
+    }
+    return res;
+  }
+
+  if (type === "EDG_IAP_PURCHASE") {
+    const consumable = msg.consumable !== false;
+    const itemId = msg.itemId || "";
+    if (!consumable && itemId && wallet.hasItem(slug, itemId)) {
+      return {
+        ok: true,
+        alreadyOwned: true,
+        charged: 0,
+        balance: wallet.getBalance(),
+        itemId,
+        entitlements: wallet.getGameEntitlements(slug),
+      };
+    }
+
+    if (msg.confirm === false) {
+      const res = wallet.spend(msg.price, {
+        reason: `购买「${msg.itemName || itemId || "内购道具"}」`,
+        gameSlug: slug,
+        itemId,
+        itemName: msg.itemName || itemId || "内购道具",
+        consumable,
+      });
+      playBeanSound(res.ok ? "spend" : "deny", state.muted);
+      return res;
+    }
+
+    return openIapCheckout(msg, game);
+  }
+
+  return { ok: false, code: "UNKNOWN_REQUEST", balance: wallet.getBalance() };
 }
 
 /* ==========================================================================
@@ -810,6 +1285,15 @@ function openGameStage(game, { focusInspiration = false, updateHistory = "push" 
 function closeGameStage({ updateHistory = "push" } = {}) {
   if (!state.currentGame && els.viewStage.hidden) return;
 
+  if (state.pendingIap) {
+    closeIapModal({
+      ok: false,
+      code: "STAGE_CLOSED",
+      balance: wallet.getBalance(),
+      itemId: state.pendingIap.item.itemId || "",
+      entitlements: wallet.getGameEntitlements(state.pendingIap.game?.slug || ""),
+    });
+  }
   closeLightbox();
   stage?.unload();
   state.currentGame = null;
@@ -953,6 +1437,77 @@ function bindEvents() {
     });
   });
 
+  // Happy Beans wallet triggers & modal controls
+  els.walletTriggers.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openWalletModal();
+    });
+  });
+
+  els.btnWalletClose.addEventListener("click", closeWalletModal);
+  els.walletModal.addEventListener("click", (e) => {
+    if (e.target === els.walletModal) closeWalletModal();
+  });
+
+  els.btnWalletQuickClaim.addEventListener("click", (e) => {
+    handleFreeClaim(1000, "点击就送 · 快捷补豆", "quick_1000", els.btnWalletQuickClaim, e);
+  });
+
+  els.walletPacksGrid.addEventListener("click", (e) => {
+    const card = e.target.closest("[data-wallet-pack]");
+    if (!card) return;
+    const pack = FREE_BEAN_PACKS.find((p) => p.id === card.dataset.walletPack);
+    if (!pack) return;
+    handleFreeClaim(pack.amount, `${pack.title}（¥0 免费领）`, pack.id, card, e);
+  });
+
+  els.btnWalletReset.addEventListener("click", () => {
+    if (!state.walletResetArmed) {
+      state.walletResetArmed = true;
+      els.btnWalletReset.textContent = "再次点击确认重置";
+      els.btnWalletReset.classList.add("is-confirming");
+      clearTimeout(walletResetTimer);
+      walletResetTimer = setTimeout(resetWalletResetGuard, 3500);
+      return;
+    }
+    wallet.reset();
+    resetWalletResetGuard();
+    playBeanSound("spend", state.muted);
+    showToast("已重置本地欢乐豆余额为 1,000 豆");
+  });
+
+  // Unified Game IAP Checkout modal controls
+  const cancelIap = () => {
+    if (!state.pendingIap) return;
+    closeIapModal({
+      ok: false,
+      code: "CANCELLED",
+      balance: wallet.getBalance(),
+      itemId: state.pendingIap.item.itemId || "",
+      entitlements: wallet.getGameEntitlements(state.pendingIap.game?.slug || ""),
+    });
+  };
+  els.btnIapClose.addEventListener("click", cancelIap);
+  els.btnIapCancel.addEventListener("click", cancelIap);
+  els.iapModal.addEventListener("click", (e) => {
+    if (e.target === els.iapModal) cancelIap();
+  });
+  els.btnIapOpenShop.addEventListener("click", () => {
+    const pending = state.pendingIap;
+    if (!pending) return;
+    const shortage = Math.max(
+      0,
+      Math.floor(Number(pending.item.price) || 0) - wallet.getBalance()
+    );
+    openWalletModal({
+      shortage,
+      reason: pending.item.itemName || pending.item.itemId || "",
+    });
+  });
+  els.btnIapConfirm.addEventListener("click", (e) => {
+    confirmPendingIap(e);
+  });
+
   // HUD action & inspiration screenshot delegation
   els.hudContent.addEventListener("click", (e) => {
     const shotBtn = e.target.closest("[data-hud-shot-index]");
@@ -1041,6 +1596,28 @@ function bindEvents() {
       return;
     }
 
+    if (state.walletModalOpen) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeWalletModal();
+      }
+      return;
+    }
+
+    if (state.pendingIap) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeIapModal({
+          ok: false,
+          code: "CANCELLED",
+          balance: wallet.getBalance(),
+          itemId: state.pendingIap.item.itemId || "",
+          entitlements: wallet.getGameEntitlements(state.pendingIap.game?.slug || ""),
+        });
+      }
+      return;
+    }
+
     if (state.currentGame) {
       if (e.key === "Escape" && !stage?.isFullscreen()) {
         e.preventDefault();
@@ -1110,6 +1687,24 @@ async function init() {
     iframeEl: els.stageIframe,
     loadingEl: els.stageLoading,
     onFullscreenChange: syncFullscreenUI,
+    getWalletState: (slug) => ({
+      name: CURRENCY_NAME,
+      unit: CURRENCY_UNIT,
+      balance: wallet.getBalance(),
+      entitlements: wallet.getGameEntitlements(slug),
+    }),
+    onWalletRequest: handleStageWalletRequest,
+  });
+
+  renderWalletPacks();
+  syncWalletUI({ animate: false });
+  wallet.subscribe(({ delta, reason }) => {
+    syncWalletUI({ animate: delta !== 0 });
+    stage?.syncWallet({
+      balance: wallet.getBalance(),
+      delta,
+      reason,
+    });
   });
 
   syncMuteUI();
@@ -1118,6 +1713,7 @@ async function init() {
 
   state.games = await loadRegistry();
   state.items = buildArchiveItems(state.games);
+  syncWalletUI({ animate: false });
   buildScrubberTicks();
 
   // Initialize 3D spatial archive engine

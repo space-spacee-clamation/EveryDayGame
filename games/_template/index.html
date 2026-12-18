@@ -18,34 +18,112 @@
       width: 100%;
       height: 100%;
     }
+    .demo-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(24, 21, 18, 0.72);
+      border: 1px solid rgba(241, 236, 228, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .demo-btn {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(241, 236, 228, 0.2);
+      background: rgba(241, 236, 228, 0.08);
+      color: #f1ece4;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .demo-btn:hover {
+      background: rgba(241, 236, 228, 0.18);
+    }
   </style>
 </head>
 <body>
   <canvas id="game"></canvas>
-  <script>
-    // Read initial host parameters (optional — works standalone too)
-    const params = new URLSearchParams(location.search);
-    const host = {
-      theme: params.get("theme") === "dark" ? "dark" : "light",
-      muted: params.get("muted") === "1",
-    };
 
-    window.addEventListener("message", (event) => {
-      const msg = event.data;
-      if (!msg || typeof msg !== "object") return;
-      if (msg.type === "EDG_INIT") {
-        if (msg.theme) host.theme = msg.theme;
-        if (typeof msg.muted === "boolean") host.muted = msg.muted;
-      } else if (msg.type === "EDG_THEME") {
-        host.theme = msg.theme === "dark" ? "dark" : "light";
-      } else if (msg.type === "EDG_MUTE") {
-        host.muted = Boolean(msg.muted);
+  <!-- Minimal interactive Happy Beans IAP demo bar (replace with your game UI) -->
+  <div class="demo-bar">
+    <button id="btn-earn" class="demo-btn" type="button">通关发奖 +50 豆</button>
+    <button id="btn-buy-skin" class="demo-btn" type="button">内购永久金球 (300 豆)</button>
+    <button id="btn-buy-boost" class="demo-btn" type="button">内购加速道具 (80 豆)</button>
+    <button id="btn-free-shop" class="demo-btn" type="button">+ 免费领欢乐豆</button>
+  </div>
+
+  <!-- Drop-in EveryDayGame Host & Happy Beans (欢乐豆) IAP SDK -->
+  <script src="../../assets/js/edg-sdk.js"></script>
+  <script>
+    const edg = window.EDG;
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    let clicks = 0;
+    let statusText = "点击画布或下方按钮测试欢乐豆内购接口";
+    let hasGoldSkin = edg.beans.hasItem("gold_orb");
+
+    edg.beans.onChange(({ balance }) => {
+      hasGoldSkin = edg.beans.hasItem("gold_orb");
+      syncSkinButton();
+      statusText = `当前余额：${balance.toLocaleString("zh-CN")} 欢乐豆`;
+    });
+
+    const btnSkin = document.getElementById("btn-buy-skin");
+    function syncSkinButton() {
+      btnSkin.textContent = hasGoldSkin
+        ? "已解锁：永久金球 ✓"
+        : "内购永久金球 (300 豆)";
+    }
+    syncSkinButton();
+
+    document.getElementById("btn-earn").addEventListener("click", async () => {
+      const res = await edg.beans.earn(50, "模板通关奖励");
+      if (res.ok) statusText = `获得 +${res.amount} 欢乐豆！`;
+    });
+
+    btnSkin.addEventListener("click", async () => {
+      const res = await edg.beans.purchase({
+        itemId: "gold_orb",
+        name: "鎏金核心皮肤",
+        price: 300,
+        description: "永久将中央核心替换为鎏金色调（仅需购买一次）。",
+        consumable: false,
+      });
+      if (res.ok) {
+        hasGoldSkin = true;
+        syncSkinButton();
+        statusText = res.alreadyOwned ? "你已经拥有该永久皮肤" : "解锁成功：鎏金核心皮肤！";
+      } else {
+        statusText = "已取消购买";
       }
     });
 
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-    let clicks = 0;
+    document.getElementById("btn-buy-boost").addEventListener("click", async () => {
+      const res = await edg.beans.purchase({
+        itemId: "pulse_boost",
+        name: "能量脉冲补给",
+        price: 80,
+        description: "消耗型道具，立即增加 10 次能量计数。",
+        consumable: true,
+      });
+      if (res.ok) {
+        clicks += 10;
+        statusText = `购买成功！能量 +10（累计已购 ${edg.beans.getItemCount("pulse_boost")} 次）`;
+      }
+    });
+
+    document.getElementById("btn-free-shop").addEventListener("click", () => {
+      edg.beans.openFreeShop();
+    });
 
     function resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -64,29 +142,36 @@
     function loop(now) {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const dark = host.theme === "dark";
+      const dark = edg.theme === "dark";
 
-      ctx.fillStyle = dark ? "#161513" : "#f7f6f2";
+      ctx.fillStyle = dark ? "#141210" : "#f2ede5";
       ctx.fillRect(0, 0, w, h);
 
       const pulse = Math.sin(now * 0.003) * 8;
-      ctx.fillStyle = dark ? "#ec633b" : "#e04f26";
+      ctx.fillStyle = hasGoldSkin
+        ? "#d4af6a"
+        : dark
+        ? "#b8a38d"
+        : "#7a6a5b";
       ctx.beginPath();
-      ctx.arc(w / 2, h / 2 - 20, 42 + pulse * 0.4, 0, Math.PI * 2);
+      ctx.arc(w / 2, h / 2 - 28, 42 + pulse * 0.4, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = dark ? "#f2efe9" : "#1a1918";
+      ctx.fillStyle = dark ? "#f1ece4" : "#1a1816";
       ctx.textAlign = "center";
       ctx.font = "600 22px 'PingFang SC', system-ui, sans-serif";
-      ctx.fillText("EveryDayGame 标准模板", w / 2, h / 2 + 56);
+      ctx.fillText("EveryDayGame 标准模板", w / 2, h / 2 + 48);
 
-      ctx.fillStyle = dark ? "#ada89f" : "#5a564f";
-      ctx.font = "14px ui-monospace, monospace";
+      ctx.fillStyle = dark ? "#a69d92" : "#5b534b";
+      ctx.font = "13.5px ui-monospace, monospace";
       ctx.fillText(
-        `clicks: ${clicks} · theme: ${host.theme} · muted: ${host.muted}`,
+        `beans: ${edg.beans.getBalance().toLocaleString("zh-CN")} · clicks: ${clicks} · theme: ${edg.theme} · muted: ${edg.muted}`,
         w / 2,
-        h / 2 + 86
+        h / 2 + 78
       );
+
+      ctx.font = "13px 'PingFang SC', system-ui, sans-serif";
+      ctx.fillText(statusText, w / 2, h / 2 + 106);
 
       requestAnimationFrame(loop);
     }

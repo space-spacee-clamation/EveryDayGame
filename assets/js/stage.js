@@ -1,18 +1,39 @@
 /**
- * Game stage controller: iframe lifecycle, EDG host bridge, restart, and fullscreen.
+ * Game stage controller: iframe lifecycle, EDG host bridge (theme, mute,
+ * Happy Beans wallet & IAP protocol), restart, and fullscreen.
  */
 
 import { resolveGameAsset } from "./utils.js";
 
+const WALLET_REQUEST_TYPES = new Set([
+  "EDG_WALLET_QUERY",
+  "EDG_WALLET_EARN",
+  "EDG_WALLET_SPEND",
+  "EDG_WALLET_CLAIM_FREE",
+  "EDG_IAP_PURCHASE",
+  "EDG_WALLET_OPEN_SHOP",
+]);
+
 export class GameStage {
-  constructor({ shellEl, viewportEl, iframeEl, loadingEl, onFullscreenChange }) {
+  constructor({
+    shellEl,
+    viewportEl,
+    iframeEl,
+    loadingEl,
+    onFullscreenChange,
+    getWalletState,
+    onWalletRequest,
+  }) {
     this.shellEl = shellEl;
     this.viewportEl = viewportEl;
     this.iframeEl = iframeEl;
     this.loadingEl = loadingEl;
     this.onFullscreenChange = onFullscreenChange;
+    this.getWalletState = getWalletState;
+    this.onWalletRequest = onWalletRequest;
 
     this.currentGame = null;
+    this.sessionToken = 0;
     this.theme = "dark";
     this.muted = false;
 
@@ -21,6 +42,10 @@ export class GameStage {
       this.loadingEl.classList.add("is-hidden");
       this.syncBridgeState();
       this.applyDirectMediaMute();
+    });
+
+    window.addEventListener("message", (event) => {
+      this.handleIframeMessage(event);
     });
 
     const handleFs = () => {
@@ -33,6 +58,7 @@ export class GameStage {
   }
 
   load(game, { theme, muted }) {
+    this.sessionToken += 1;
     this.currentGame = game;
     this.theme = theme === "light" ? "light" : "dark";
     this.muted = Boolean(muted);
@@ -47,6 +73,7 @@ export class GameStage {
   }
 
   unload() {
+    this.sessionToken += 1;
     this.currentGame = null;
     if (this.isFullscreen()) {
       this.exitFullscreen();
@@ -59,6 +86,9 @@ export class GameStage {
     const url = new URL(base, window.location.href);
     url.searchParams.set("theme", this.theme);
     url.searchParams.set("muted", this.muted ? "1" : "0");
+    if (game.slug) {
+      url.searchParams.set("slug", game.slug);
+    }
     if (bustCache) {
       url.searchParams.set("_r", String(Date.now()));
     }
@@ -67,6 +97,7 @@ export class GameStage {
 
   restart() {
     if (!this.currentGame) return;
+    this.sessionToken += 1;
     this.loadingEl.classList.remove("is-hidden");
     this.iframeEl.src = this.buildEntryUrl(this.currentGame, true);
   }
@@ -82,15 +113,78 @@ export class GameStage {
     this.applyDirectMediaMute();
   }
 
+  syncWallet({ balance, delta = 0, reason = "", entitlements } = {}) {
+    if (!this.currentGame) return;
+    const state = this.getWalletState ? this.getWalletState(this.currentGame.slug) : null;
+    this.post({
+      type: "EDG_WALLET_UPDATE",
+      balance: typeof balance === "number" ? balance : state?.balance ?? 0,
+      delta,
+      reason,
+      entitlements: entitlements || state?.entitlements || {},
+    });
+  }
+
   syncBridgeState() {
+    const slug = this.currentGame?.slug || "";
+    const currency = this.getWalletState ? this.getWalletState(slug) : null;
+
     this.post({
       type: "EDG_INIT",
       theme: this.theme,
       muted: this.muted,
-      slug: this.currentGame?.slug || "",
+      slug,
+      currency: currency || undefined,
     });
     this.post({ type: "EDG_THEME", theme: this.theme });
     this.post({ type: "EDG_MUTE", muted: this.muted });
+    if (currency) {
+      this.post({
+        type: "EDG_WALLET_UPDATE",
+        balance: currency.balance,
+        delta: 0,
+        reason: "初始化同步",
+        entitlements: currency.entitlements || {},
+      });
+    }
+  }
+
+  async handleIframeMessage(event) {
+    if (!this.currentGame) return;
+    if (event.source !== this.iframeEl.contentWindow) return;
+
+    const msg = event.data;
+    if (!msg || typeof msg !== "object" || !WALLET_REQUEST_TYPES.has(msg.type)) {
+      return;
+    }
+
+    if (typeof this.onWalletRequest !== "function") return;
+
+    const activeToken = this.sessionToken;
+    const activeGame = this.currentGame;
+
+    try {
+      const result = await this.onWalletRequest(msg.type, msg, activeGame);
+      if (this.sessionToken !== activeToken || !this.currentGame) return;
+
+      if (msg.requestId && result && typeof result === "object") {
+        this.post({
+          type: "EDG_IAP_RESULT",
+          requestId: msg.requestId,
+          ...result,
+        });
+      }
+    } catch (err) {
+      console.warn("[EveryDayGame Stage] wallet bridge error:", err);
+      if (this.sessionToken === activeToken && msg.requestId) {
+        this.post({
+          type: "EDG_IAP_RESULT",
+          requestId: msg.requestId,
+          ok: false,
+          code: "HOST_ERROR",
+        });
+      }
+    }
   }
 
   post(payload) {
