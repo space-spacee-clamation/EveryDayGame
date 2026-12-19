@@ -13,5 +13,8 @@ npm-debug.log*
 .tmp/
 tmp/
 
+# Local offline package exports (`npm run pack`)
+dist-packages/
+
 # Optional local deps if ever added
 node_modules/

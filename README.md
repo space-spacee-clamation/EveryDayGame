@@ -25,6 +25,12 @@
   - 顶栏与舞台栏常驻毛玻璃「欢乐豆」余额胶囊，数据全部存在访问者本地 `localStorage`（新访客初始 1,000 豆），支持跨标签页实时同步与收支流水记录。
   - 点击即可打开「欢乐豆补给中心」，内置快捷 `+1,000 豆` 与多档 `¥0` 公益免费大礼包，无限次点击即到账。
   - 提供开箱即用的游戏侧内购 SDK（`assets/js/edg-sdk.js`），支持**游戏发豆奖励（`earn`）**、**统一内购确认弹窗（`purchase`，支持消耗品/永久解锁与余额不足一键免费补豆）**、**高频快捷扣豆（`spend`）**与**呼出免费领豆窗口（`openFreeShop`）**。
+- **纯前端一键离线下载（零额外托管、小白双击即玩）**：
+  - 在 3D 侧边档案面板、游玩舞台顶栏与灵感档案抽屉内均提供「**本地下载**」入口。
+  - 直接从当前站点已托管的源码实时打包（**无需在 Git 仓库或 Releases 重复存放二进制压缩包**），支持下载：
+    - **完整离线收藏包（`.zip`）**：内含**免跨域双击直玩单文件 `点我直接玩.html`**、自动生成的图文/纯文本小白说明（`使用说明.html` / `使用说明.txt`）、`LICENSE.txt` 以及已自动补全共享依赖的完整可读 `source/` 源码目录。
+    - **极速单文件直玩版（`.html`）**：单文件免解压，双击即可离线用浏览器游玩。
+  - 同时提供复用同一套打包内核的可选本地 CLI（`npm run pack`），方便维护者一键导出离线包直接分享。
 - **零构建纯静态自包含**：
   - 原生 HTML / CSS / ES Modules + 本地内置 Three.js (`v0.170.0`)，全部采用相对路径，离线可运行，推送至 `main` 即可直接托管于 GitHub Pages 子路径。
 
@@ -50,8 +56,10 @@ EveryDayGame/
 │   │   └── app.css                          # 悬浮 HUD、索引条、舞台与灯箱样式
 │   ├── js/
 │   │   ├── archive-scene.js                 # Three.js 三维档案库与弹簧行波物理引擎
-│   │   ├── app.js                           # 主控调度、深链路由、舞台、钱包弹窗与灯箱
+│   │   ├── app.js                           # 主控调度、深链路由、舞台、钱包与离线下载弹窗
 │   │   ├── stage.js                         # iframe 舞台、全屏与 EDG 宿主/内购通信桥
+│   │   ├── packager-core.js                 # 同构离线打包内核（ES Module 内联、源码路径重写、零依赖 ZIP）
+│   │   ├── exporter.js                      # 浏览器端实时打包下载控制器
 │   │   ├── wallet.js                        # 「欢乐豆」本地虚拟货币、道具解锁与流水账单
 │   │   ├── edg-sdk.js                       # 游戏侧开箱即用内购 & 宿主通信 SDK
 │   │   ├── store.js                         # 本地主题与静音偏好（localStorage）
@@ -65,7 +73,8 @@ EveryDayGame/
 │   └── _template/                           # 新游戏标准脚手架模板
 ├── scripts/
 │   ├── dev.mjs                              # 零依赖本地静态开发服务器
-│   ├── build-registry.mjs                   # 扫描校验 meta.json 并更新 registry.json
+│   ├── build-registry.mjs                   # 扫描校验 meta.json、收集依赖清单并更新 registry.json
+│   ├── pack-game.mjs                        # 可选本地离线打包命令行（导出 .zip 与单文件 .html）
 │   └── new-game.mjs                         # 一键初始化新游戏目录脚手架
 └── docs/
     └── GAME_SPEC.md                         # 新游戏接入与宿主通信规范
@@ -84,11 +93,15 @@ npm run dev
 # 一键初始化第一款新游戏脚手架
 npm run new-game -- 001-my-idea --title "我的新脑洞" --platform "GitHub"
 
-# 校验所有游戏目录并重新生成 games/registry.json
+# 校验所有游戏目录并重新生成 games/registry.json（自动更新离线下载文件清单）
 npm run sync
 
 # 仅校验不写入（提交前检查）
 npm run validate
+
+# 可选：在本地导出所有（或指定）游戏的离线 .zip 与单文件 .html 到 dist-packages/
+npm run pack
+npm run pack -- 001-skull-dice
 ```
 
 详细的新游戏目录规范、`meta.json` 字段说明、灵感截图放置方式及宿主通信协议，请参阅 [`docs/GAME_SPEC.md`](./docs/GAME_SPEC.md)。

@@ -36,6 +36,11 @@ function makeInstanceId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function isTouchDevice() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+}
+
 // ============================================================================
 // Main Game Controller
 // ============================================================================
@@ -93,6 +98,10 @@ class SkullDiceGame {
     this.burnCardMode = false;
     this.shopBusy = false;
     this._shopLeaveResolve = null;
+    this._touchShopFocusedKey = null;
+
+    // Eyes Plaque Guidance Cleanup Handle
+    this._eyesPlaqueCleanup = null;
 
     // Initialize 3D CG & Rigid-Body Physics Engine
     this.cg = new CGSceneEngine(this.canvas, {
@@ -104,6 +113,7 @@ class SkullDiceGame {
       onSkullClick: () => this._handleSkullClick(),
       onSkullShake: () => audio.playSkullShake(),
       onCardHover: (cardOrBack, screenPos) => this._handleCardHover(cardOrBack, screenPos),
+      onCardInspectTap: (card, screenPos) => this._handleCardInspectTap(card, screenPos),
       onCardLeave: () => this.ui.hideCardTooltip(),
       onCardPickChange: (indices) => this._handleDraftPickChange(indices),
       onCardPeekClick: (index) => this._handleCardPeekClick(index),
@@ -111,7 +121,10 @@ class SkullDiceGame {
       onCardFlip: () => audio.playCardFlip(),
       onCardShuffle: () => audio.playCardShuffle(),
       onShopHover: (entry, screenPos) => this._handleShopHover(entry, screenPos),
-      onShopLeave: () => this.ui.hideCardTooltip(),
+      onShopLeave: () => {
+        this._touchShopFocusedKey = null;
+        this.ui.hideCardTooltip();
+      },
       onShopClick: (entry) => this._handleShopClick(entry),
     });
 
@@ -216,19 +229,75 @@ class SkullDiceGame {
     if (!anchor || !anchor.visible) return;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const left = Math.max(vw * 0.52, Math.min(vw * 0.67, anchor.x + 28));
-    const top = Math.max(vh * 0.14, Math.min(vh * 0.34, anchor.y - 18));
+    const maxLeft = Math.max(vw * 0.50, vw - 178);
+    const left = Math.max(vw * 0.50, Math.min(maxLeft, anchor.x + 24));
+    const top = Math.max(vh * 0.13, Math.min(vh * 0.34, anchor.y - 18));
     this.ui.eyesPlaqueAnchor.style.left = `${Math.round(left)}px`;
     this.ui.eyesPlaqueAnchor.style.top = `${Math.round(top)}px`;
   }
 
+  _clearEyesPlaqueWait() {
+    if (typeof this._eyesPlaqueCleanup === 'function') {
+      const fn = this._eyesPlaqueCleanup;
+      this._eyesPlaqueCleanup = null;
+      fn();
+    }
+  }
+
   waitEyesPlaque(label) {
+    this._clearEyesPlaqueWait();
     return new Promise((resolve) => {
-      this.positionEyesPlaque();
-      this.ui.showEyesPlaque(label, () => {
+      let done = false;
+      const hintText = isTouchDevice()
+        ? '点击上方眼睛旁铭牌继续'
+        : '点击眼睛旁铭牌 或 按 [Space] 继续';
+
+      const onResize = () => this.positionEyesPlaque();
+
+      const onKeyDown = (e) => {
+        if (done) return;
+        if (this.ui.rulesModalEl) return;
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          audio.unlock();
+          audio.playClick();
+          finish();
+        }
+      };
+
+      const urgeTimer = setTimeout(() => {
+        if (done) return;
+        this.cg.setEyesAttentionPlaque(true);
+        this.ui.setEyesPlaqueUrging(true);
+      }, 2000);
+
+      const cleanup = () => {
+        clearTimeout(urgeTimer);
+        window.removeEventListener('resize', onResize);
+        window.removeEventListener('keydown', onKeyDown);
+        this.cg.setEyesAttentionPlaque(false);
+        this.ui.setEyesPlaqueUrging(false);
         this.ui.hideEyesPlaque();
+      };
+
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this._eyesPlaqueCleanup = null;
+        cleanup();
         resolve();
-      });
+      };
+
+      this._eyesPlaqueCleanup = () => {
+        if (done) return;
+        done = true;
+        cleanup();
+      };
+
+      this.positionEyesPlaque();
+      window.addEventListener('resize', onResize);
+      window.addEventListener('keydown', onKeyDown);
+      this.ui.showEyesPlaque(label, finish, { hintText });
     });
   }
 
@@ -270,6 +339,7 @@ class SkullDiceGame {
     audio.unlock();
     audio.startAmbience();
 
+    this._clearEyesPlaqueWait();
     this.ui.hideGameOver();
     this.ui.hideRoundBanner();
     this.ui.hideShopChrome();
@@ -279,6 +349,8 @@ class SkullDiceGame {
     this.ui.showScoringBanner({ visible: false });
 
     this.cg.setShopInteractive(false);
+    this.cg.clearShopFocus();
+    this.cg.clearCardInspectFocus();
     this.cg.clearDice();
     this.cg.clearDraftCards();
     this.cg.hideSkull();
@@ -319,6 +391,7 @@ class SkullDiceGame {
     this.shopStock = null;
     this.burnCardMode = false;
     this.shopBusy = false;
+    this._touchShopFocusedKey = null;
   }
 
   _grantOpeningItems(ante, count) {
@@ -463,7 +536,9 @@ class SkullDiceGame {
     this.cg.setCardInteractionMode('inspect');
 
     const revealLine = this.roundConfig.isTutorialRound
-      ? '先悬停细看这四张牌——绿芒为眷，赤棘为厄。记住它们的位置，然后点我身旁铭牌洗牌。'
+      ? isTouchDevice()
+        ? '轻点桌面四张牌细看效果——绿芒为眷，赤棘为厄。记住位置后，点眼睛旁「收牌洗切」。'
+        : '先悬停细看这四张牌——绿芒为眷，赤棘为厄。记住它们的位置，然后点眼睛旁铭牌或按空格洗牌。'
       : pickLine(NARRATIVE.firstReveal);
     await this.speak(revealLine, { mood: 'curious' });
     if (this.isStale(token)) return;
@@ -474,6 +549,7 @@ class SkullDiceGame {
     // Shuffle!
     this.phase = 'draft_shuffle';
     this.ui.hideCardTooltip();
+    this.cg.clearCardInspectFocus();
     this.cg.setCardInteractionMode('none');
     this._syncAllHud();
 
@@ -577,6 +653,19 @@ class SkullDiceGame {
     }
     const ownerLabel = cardOrBack.kind === 'buff' ? '增益塔罗' : '厄咒塔罗';
     this.ui.showCardTooltip(cardOrBack, x, y, ownerLabel);
+  }
+
+  _handleCardInspectTap(card, screenPos) {
+    if (this.phase !== 'draft_inspect' || !card || card.isBack) return;
+    audio.unlock();
+    audio.playHover();
+    const x = screenPos?.x ?? window.innerWidth * 0.5;
+    const y = screenPos?.y ?? window.innerHeight * 0.45;
+    const ownerLabel = card.kind === 'buff' ? '增益塔罗' : '厄咒塔罗';
+    this.ui.showCardTooltip(card, x, y, ownerLabel, null, {
+      pinned: true,
+      onDismiss: () => this.cg.clearCardInspectFocus(),
+    });
   }
 
   _handleDraftPickChange(indices) {
@@ -1296,6 +1385,7 @@ class SkullDiceGame {
     this.shopStock = null;
     this.burnCardMode = false;
     this.shopBusy = false;
+    this._touchShopFocusedKey = null;
   }
 
   _cancelArmedItem(restoreUI = true) {
@@ -1435,9 +1525,11 @@ class SkullDiceGame {
     });
 
     this.cg.setShopInteractive(false);
+    this.cg.clearShopFocus();
     this.burnCardMode = false;
     this.shopBusy = false;
     this.shopStock = null;
+    this._touchShopFocusedKey = null;
     this._shopLeaveResolve = null;
     this.ui.hideCardTooltip();
     this.ui.hideShopChrome();
@@ -1468,7 +1560,9 @@ class SkullDiceGame {
     this._syncAllHud();
     this.ui.showShopChrome({
       gold: this.gold,
-      greeting: '悬停 3D 货架物品细览 · 点击直接购入或启炉焚牌',
+      greeting: isTouchDevice()
+        ? '轻点 3D 货架商品查看详情 · 确认后购入或启炉焚牌'
+        : '悬停 3D 货架物品细览 · 点击直接购入或启炉焚牌',
       burnActive: this.burnCardMode,
       burnPrice: this.shopStock.burn?.price ?? 5,
       onCancelBurn: () => this._setShopBurnMode(false),
@@ -1488,12 +1582,11 @@ class SkullDiceGame {
     this._refreshShopChrome();
   }
 
-  _handleShopHover(entry, screenPos) {
-    if (this.phase !== 'shop' || this.shopBusy || !entry || !this.shopStock) return;
-    const x = screenPos?.x ?? window.innerWidth * 0.5;
-    const y = screenPos?.y ?? window.innerHeight * 0.45;
+  _buildShopTooltipSpec(entry) {
+    if (!entry || !this.shopStock) return null;
 
     if (entry.kind === 'card' && entry.data) {
+      const canBuy = !entry.sold && this.gold >= entry.price;
       let priceLine;
       if (entry.sold) {
         priceLine = { text: '已售出', status: 'sold' };
@@ -1502,29 +1595,56 @@ class SkullDiceGame {
       } else {
         priceLine = { text: `✦ ${entry.price} 筹码 · 点击购入`, status: 'buy' };
       }
-      this.ui.showCardTooltip(entry.data, x, y, '上层货架 · 塔罗牌', priceLine);
-      return;
+      return {
+        card: entry.data,
+        ownerLabel: '上层货架 · 塔罗牌',
+        priceLine,
+        action: entry.sold
+          ? null
+          : {
+              label: canBuy ? `确认购入 · ✦ ${entry.price}` : `筹码不足（需 ✦ ${entry.price}）`,
+              tone: 'buy',
+              disabled: !canBuy,
+            },
+      };
     }
 
     if (entry.kind === 'item' && entry.data) {
+      const slotFull = this.playerItems.length >= 3;
+      const canBuy = !entry.sold && !slotFull && this.gold >= entry.price;
       let priceLine;
       if (entry.sold) {
         priceLine = { text: '已售出', status: 'sold' };
-      } else if (this.playerItems.length >= 3) {
+      } else if (slotFull) {
         priceLine = { text: `✦ ${entry.price} 筹码 · 道具槽已满 (3/3)`, status: 'blocked' };
       } else if (this.gold < entry.price) {
         priceLine = { text: `✦ ${entry.price} 筹码 · 筹码不足`, status: 'blocked' };
       } else {
         priceLine = { text: `✦ ${entry.price} 筹码 · 点击购入`, status: 'buy' };
       }
-      this.ui.showCardTooltip({ ...entry.data, kind: 'item' }, x, y, '中层货架 · 禁忌器', priceLine);
-      return;
+      return {
+        card: { ...entry.data, kind: 'item' },
+        ownerLabel: '中层货架 · 禁忌器',
+        priceLine,
+        action: entry.sold
+          ? null
+          : {
+              label: canBuy
+                ? `确认购入 · ✦ ${entry.price}`
+                : slotFull
+                  ? '道具槽已满 (3/3)'
+                  : `筹码不足（需 ✦ ${entry.price}）`,
+              tone: 'buy',
+              disabled: !canBuy,
+            },
+      };
     }
 
     if (entry.kind === 'burn') {
       const burn = this.shopStock.burn || {};
       const remaining = Math.max(0, (burn.maxUses ?? 1) - (burn.usedCount ?? 0));
       const price = burn.price ?? 5;
+      const canBurn = remaining > 0 && this.playerCards.length > 0 && this.gold >= price;
       let priceLine;
       if (remaining <= 0) {
         priceLine = { text: '本轮已焚毕', status: 'sold' };
@@ -1535,24 +1655,86 @@ class SkullDiceGame {
       } else {
         priceLine = { text: `🔥 ✦ ${price} 筹码 · 点击选牌焚毁`, status: 'burn' };
       }
-      this.ui.showCardTooltip(
-        {
+      return {
+        card: {
           name: burn.title || '黑焰焚牌祭坛',
           kind: 'burn',
           description: burn.description || '将手中任意 1 张塔罗（通常为厄咒牌）投入铜炉永久销毁。',
           flavor: '以骨筹为薪，焚去缠身厄运。',
         },
-        x,
-        y,
-        '下层货架 · 焚牌炉',
-        priceLine
-      );
+        ownerLabel: '下层货架 · 焚牌炉',
+        priceLine,
+        action:
+          remaining <= 0
+            ? null
+            : {
+                label: canBurn
+                  ? `开启焚牌祭坛 · ✦ ${price}`
+                  : this.playerCards.length === 0
+                    ? '手中暂无可焚之牌'
+                    : `筹码不足（需 ✦ ${price}）`,
+                tone: 'burn',
+                disabled: !canBurn,
+              },
+      };
     }
+
+    return null;
+  }
+
+  _handleShopHover(entry, screenPos) {
+    if (this.phase !== 'shop' || this.shopBusy || !entry || !this.shopStock) return;
+    const spec = this._buildShopTooltipSpec(entry);
+    if (!spec) return;
+    const x = screenPos?.x ?? window.innerWidth * 0.5;
+    const y = screenPos?.y ?? window.innerHeight * 0.45;
+    this.ui.showCardTooltip(spec.card, x, y, spec.ownerLabel, spec.priceLine);
   }
 
   async _handleShopClick(entry) {
     if (this.phase !== 'shop' || this.shopBusy || !entry || !this.shopStock) return;
     audio.unlock();
+
+    // Touch two-tap preview-then-confirm (zero accidental mobile purchases; PC mouse stays 1-click!)
+    if (entry.pointerType === 'touch') {
+      const slotKey = `${entry.kind}_${entry.index ?? 0}`;
+      if (this._touchShopFocusedKey !== slotKey) {
+        const spec = this._buildShopTooltipSpec(entry);
+        if (!spec) return;
+        this._touchShopFocusedKey = slotKey;
+        audio.playHover();
+        const x = entry.screenPos?.x ?? window.innerWidth * 0.5;
+        const y = entry.screenPos?.y ?? window.innerHeight * 0.45;
+        this.ui.showCardTooltip(spec.card, x, y, spec.ownerLabel, spec.priceLine, {
+          pinned: true,
+          action: spec.action
+            ? {
+                ...spec.action,
+                onClick: () => {
+                  this._touchShopFocusedKey = null;
+                  this.cg.clearShopFocus();
+                  this._executeShopAction(entry);
+                },
+              }
+            : null,
+          onDismiss: () => {
+            this._touchShopFocusedKey = null;
+            this.cg.clearShopFocus();
+          },
+        });
+        return;
+      }
+      // Second tap directly on the focused 3D shelf item confirms!
+      this._touchShopFocusedKey = null;
+      this.ui.hideCardTooltip();
+      this.cg.clearShopFocus();
+    }
+
+    await this._executeShopAction(entry);
+  }
+
+  async _executeShopAction(entry) {
+    if (this.phase !== 'shop' || this.shopBusy || !entry || !this.shopStock) return;
 
     // Shelf 1: 3D Tarot Card Purchase
     if (entry.kind === 'card') {

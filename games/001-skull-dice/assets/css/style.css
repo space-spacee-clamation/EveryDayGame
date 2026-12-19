@@ -464,6 +464,10 @@ button:focus-visible {
   animation: plaqueFloat 3.4s ease-in-out infinite;
 }
 
+.eyes-plaque-anchor.is-urging {
+  animation: plaqueFloatUrging 1.75s ease-in-out infinite;
+}
+
 .eyes-plaque {
   position: relative;
   isolation: isolate;
@@ -473,15 +477,17 @@ button:focus-visible {
   gap: 10px;
   padding: 10px 22px 10px 18px;
   clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
-  background: linear-gradient(135deg, var(--brass-pale) 0%, var(--brass) 45%, #4a371e 80%, var(--brass-bright) 100%);
+  background: linear-gradient(135deg, #f7e6bd 0%, var(--brass-bright) 38%, #5b4322 76%, var(--brass-pale) 100%);
   color: var(--brass-pale);
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.24em;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
-  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 14px rgba(200, 167, 107, 0.22));
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 12px rgba(243, 200, 103, 0.28);
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 16px rgba(243, 200, 103, 0.32));
   transition: transform 0.16s ease, filter 0.2s ease;
-  animation: plaqueReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation:
+    plaqueReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both,
+    plaqueGlowBreath 2.6s ease-in-out 0.36s infinite;
 }
 
 .eyes-plaque::before {
@@ -491,8 +497,8 @@ button:focus-visible {
   z-index: -2;
   clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
   background:
-    radial-gradient(ellipse at 20% 50%, rgba(200, 167, 107, 0.16), transparent 65%),
-    linear-gradient(160deg, rgba(24, 19, 14, 0.94), rgba(9, 8, 7, 0.96));
+    radial-gradient(ellipse at 22% 50%, rgba(243, 200, 103, 0.22), transparent 68%),
+    linear-gradient(160deg, rgba(30, 23, 15, 0.95), rgba(10, 8, 7, 0.97));
 }
 
 .eyes-plaque::after {
@@ -500,47 +506,173 @@ button:focus-visible {
   position: absolute;
   inset: 4.5px;
   z-index: -1;
-  border: 1px solid rgba(200, 167, 107, 0.34);
+  border: 1px solid rgba(236, 215, 168, 0.42);
   pointer-events: none;
+  transition: border-color 0.2s ease;
+}
+
+.eyes-plaque__sweep {
+  position: absolute;
+  inset: 1.5px;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+}
+
+.eyes-plaque__sweep::before {
+  content: "";
+  position: absolute;
+  top: -35%;
+  bottom: -35%;
+  left: -65%;
+  width: 48%;
+  background: linear-gradient(
+    90deg,
+    rgba(243, 200, 103, 0) 0%,
+    rgba(236, 215, 168, 0.12) 28%,
+    rgba(255, 241, 198, 0.42) 50%,
+    rgba(236, 215, 168, 0.12) 72%,
+    rgba(243, 200, 103, 0) 100%
+  );
+  transform: skewX(-24deg);
+  animation: plaqueSweep 3.4s cubic-bezier(0.36, 0.04, 0.28, 1) 0.55s infinite;
+}
+
+.eyes-plaque__arrow {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--gold-hot);
+  text-shadow: 0 0 8px rgba(243, 200, 103, 0.58);
+  animation: plaqueArrowNudge 1.45s ease-in-out infinite;
+}
+
+.eyes-plaque__label {
+  position: relative;
+  z-index: 1;
 }
 
 .eyes-plaque__glyph {
+  position: relative;
+  z-index: 1;
   font-size: 11px;
   color: var(--brass-bright);
   opacity: 0.9;
   animation: occultBreath 2.1s ease-in-out infinite;
 }
 
-.eyes-plaque:hover {
-  transform: translateY(-2px) scale(1.03);
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 20px rgba(236, 215, 168, 0.42));
+.eyes-plaque:hover,
+.eyes-plaque-anchor.is-urging .eyes-plaque:hover {
+  animation: none;
+  transform: translateY(-2px) scale(1.035);
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 24px rgba(243, 200, 103, 0.58));
 }
 
-.eyes-plaque:active {
+.eyes-plaque:hover::after {
+  border-color: rgba(243, 200, 103, 0.72);
+}
+
+.eyes-plaque:active,
+.eyes-plaque-anchor.is-urging .eyes-plaque:active {
+  animation: none;
   transform: translateY(1px) scale(0.98);
 }
 
-/* Etched pointer whisker connecting toward the eyes in the dark */
+/* Urging state (activated after idle delay to ensure player never misses the plaque) */
+.eyes-plaque-anchor.is-urging .eyes-plaque,
+.eyes-plaque.is-urging {
+  background: linear-gradient(135deg, #fff1c6 0%, var(--gold-hot) 40%, #7d5721 76%, #fff1c6 100%);
+  color: #fff3d2;
+  animation: plaqueUrgeBreath 1.55s ease-in-out infinite;
+}
+
+.eyes-plaque-anchor.is-urging .eyes-plaque::after,
+.eyes-plaque.is-urging::after {
+  border-color: rgba(243, 200, 103, 0.74);
+}
+
+.eyes-plaque-anchor.is-urging .eyes-plaque__sweep::before,
+.eyes-plaque.is-urging .eyes-plaque__sweep::before {
+  background: linear-gradient(
+    90deg,
+    rgba(243, 200, 103, 0) 0%,
+    rgba(243, 200, 103, 0.2) 25%,
+    rgba(255, 246, 214, 0.62) 50%,
+    rgba(243, 200, 103, 0.2) 75%,
+    rgba(243, 200, 103, 0) 100%
+  );
+  animation-duration: 2.05s;
+}
+
+.eyes-plaque-anchor.is-urging .eyes-plaque__arrow,
+.eyes-plaque.is-urging .eyes-plaque__arrow {
+  color: #fff2c2;
+  text-shadow: 0 0 11px rgba(243, 200, 103, 0.92);
+  animation: plaqueArrowUrge 0.9s ease-in-out infinite;
+}
+
+/* Etched glowing gold whisker connecting toward the eyes in the dark */
 .eyes-plaque-whisker {
   position: absolute;
-  left: -34px;
+  left: -42px;
   top: 50%;
-  width: 34px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--brass-bright));
+  width: 42px;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: linear-gradient(
+    90deg,
+    rgba(243, 200, 103, 0.08) 0%,
+    rgba(220, 184, 110, 0.68) 46%,
+    var(--brass-pale) 100%
+  );
+  box-shadow: 0 0 8px rgba(243, 200, 103, 0.45);
   pointer-events: none;
+  animation: whiskerBreath 2.6s ease-in-out infinite;
 }
 
 .eyes-plaque-whisker::before {
   content: "";
   position: absolute;
   left: 0;
-  top: -2.5px;
-  width: 5px;
-  height: 5px;
-  transform: rotate(45deg);
-  border: 1px solid var(--brass-bright);
-  background: var(--ink);
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  transform: translateY(-50%) rotate(45deg);
+  border: 1px solid var(--brass-pale);
+  background: radial-gradient(circle, rgba(243, 200, 103, 0.85), var(--ink) 72%);
+  box-shadow: 0 0 8px rgba(243, 200, 103, 0.65);
+}
+
+.eyes-plaque-whisker::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 14px;
+  height: 1.5px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, #fff1c6);
+  box-shadow: 0 0 8px rgba(243, 200, 103, 0.72);
+  opacity: 0.85;
+}
+
+.eyes-plaque-anchor.is-urging .eyes-plaque-whisker {
+  background: linear-gradient(
+    90deg,
+    rgba(243, 200, 103, 0.22) 0%,
+    rgba(243, 200, 103, 0.88) 45%,
+    #fff3cf 100%
+  );
+  box-shadow: 0 0 13px rgba(243, 200, 103, 0.82);
+  animation-duration: 1.4s;
+}
+
+.eyes-plaque-anchor.is-urging .eyes-plaque-whisker::before {
+  border-color: #fff3cf;
+  box-shadow: 0 0 12px rgba(243, 200, 103, 0.95);
 }
 
 /* ==========================================================================
@@ -563,6 +695,7 @@ button:focus-visible {
 /* Shop Mode: Keep Top-Left Gold, Bottom-Left Tarot Tray & Bottom-Right Relics prominent,
    while hiding round-only score gauges so 3D shelves enjoy maximum breathing room */
 .ui-root.is-shop-mode .opp-score-plate,
+.ui-root.is-shop-mode .hud-tl .card-tray-wrap,
 .ui-root.is-shop-mode .player-score-plate {
   display: none;
 }
@@ -578,8 +711,8 @@ button:focus-visible {
 /* --- Top-Left: Round, Chips, Opponent Score, Opponent Tarot Tray --- */
 .hud-tl {
   position: absolute;
-  top: 14px;
-  left: 16px;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -683,8 +816,8 @@ button:focus-visible {
 /* --- Top-Right: Compact Antique Brass Utility Plaques --- */
 .hud-tr {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
   display: flex;
   align-items: center;
   gap: 7px;
@@ -721,8 +854,8 @@ button:focus-visible {
 /* --- Bottom-Left: Player Card Tray + Score Progress + Hands/Rerolls --- */
 .hud-bl {
   position: absolute;
-  bottom: 14px;
-  left: 16px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1057,8 +1190,8 @@ button:focus-visible {
 /* --- Bottom-Right: Forbidden Relics (Active Items, max 3 slots) --- */
 .hud-br {
   position: absolute;
-  bottom: 14px;
-  right: 16px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(16px, env(safe-area-inset-right));
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1177,7 +1310,7 @@ button:focus-visible {
 
 .table-action-zone {
   position: fixed;
-  bottom: 14px;
+  bottom: max(14px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   z-index: 38;
@@ -1321,8 +1454,11 @@ button:focus-visible {
   z-index: 44;
   pointer-events: none;
   display: flex;
-  justify-content: center;
-  padding: 36px 24px 26px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 36px max(24px, env(safe-area-inset-right)) max(26px, calc(16px + env(safe-area-inset-bottom))) max(24px, env(safe-area-inset-left));
   background: linear-gradient(
     to top,
     rgba(4, 3, 3, 0.8) 0%,
@@ -1333,12 +1469,13 @@ button:focus-visible {
   transition: opacity 0.28s ease, padding-bottom 0.25s ease;
 }
 
-.subtitle-bar.is-visible {
+.subtitle-bar.is-visible,
+.subtitle-bar.has-cue {
   opacity: 1;
 }
 
 .ui-root.has-action-bar .subtitle-bar {
-  padding-bottom: 118px;
+  padding-bottom: max(118px, calc(108px + env(safe-area-inset-bottom)));
   background: linear-gradient(
     to top,
     rgba(4, 3, 3, 0) 0%,
@@ -1357,6 +1494,36 @@ button:focus-visible {
   text-shadow:
     0 2px 10px rgba(0, 0, 0, 0.98),
     0 0 22px rgba(0, 0, 0, 0.92);
+}
+
+.subtitle-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: min(680px, 84vw);
+  padding: 2px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: rgba(236, 215, 168, 0.86);
+  text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.98), 0 0 12px rgba(243, 200, 103, 0.24);
+  border-top: 1px solid rgba(200, 167, 107, 0.22);
+  animation: subtitleCueFade 0.34s ease both, cueBreath 2.5s ease-in-out 0.34s infinite;
+}
+
+.subtitle-cue__orn {
+  font-size: 10px;
+  color: var(--gold-hot);
+  opacity: 0.9;
+}
+
+.subtitle-cue.is-urging {
+  color: #f9e3ad;
+  border-top-color: rgba(243, 200, 103, 0.45);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.98), 0 0 16px rgba(243, 200, 103, 0.48);
+  animation: cueBreathUrge 1.55s ease-in-out infinite;
 }
 
 .subtitle-speaker {
@@ -1397,6 +1564,127 @@ button:focus-visible {
 .card-tooltip.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
+}
+
+/* Touch Pinned Tooltip (Interactive Card + Antique Brass Close & Confirm Plaque) */
+.card-tooltip.is-pinned {
+  pointer-events: auto;
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  z-index: 78;
+}
+
+.card-tooltip.is-pinned > .brass-panel {
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
+  display: flex;
+  flex-direction: column;
+}
+
+.card-tooltip.is-pinned .brass-panel__inner {
+  max-height: calc(100vh - 31px);
+  max-height: calc(100dvh - 31px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tooltip-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.tooltip-close {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  padding: 0;
+  clip-path: var(--chamfer-xs);
+  background: linear-gradient(145deg, var(--brass-bright), var(--brass-dark));
+  color: var(--brass-pale);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: transform 0.14s ease, filter 0.16s ease;
+}
+
+.tooltip-close::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  clip-path: var(--chamfer-xs);
+  background: linear-gradient(180deg, rgba(32, 24, 17, 0.96), rgba(11, 9, 8, 0.98));
+}
+
+.tooltip-close:hover {
+  filter: brightness(1.22);
+}
+
+.tooltip-close:active {
+  transform: scale(0.92);
+}
+
+.tooltip-action {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(200, 167, 107, 0.22);
+  display: flex;
+  flex-direction: column;
+}
+
+.tooltip-action-btn {
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  clip-path: var(--chamfer-sm);
+  touch-action: manipulation;
+}
+
+.tooltip-action-btn::before {
+  clip-path: var(--chamfer-sm);
+}
+
+.tooltip-action-btn::after {
+  inset: 3.5px;
+}
+
+.tooltip-action-btn--buy {
+  background: linear-gradient(145deg, #fff1c2 0%, var(--gold-hot) 44%, #7a521b 84%, var(--brass-pale) 100%);
+  color: #fff4d2;
+}
+
+.tooltip-action-btn--buy::before {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(243, 200, 103, 0.26), transparent 72%),
+    linear-gradient(180deg, rgba(50, 36, 17, 0.96) 0%, rgba(19, 13, 8, 0.98) 64%, rgba(34, 22, 12, 0.96) 100%);
+}
+
+.tooltip-action-btn--burn {
+  background: linear-gradient(145deg, #ffd18b 0%, var(--crimson-bright) 46%, #5e1714 86%, #f3a467 100%);
+  color: #ffe8d8;
+}
+
+.tooltip-action-btn--burn::before {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(239, 94, 82, 0.28), transparent 72%),
+    linear-gradient(180deg, rgba(66, 20, 16, 0.96) 0%, rgba(22, 9, 9, 0.98) 64%, rgba(44, 14, 12, 0.96) 100%);
 }
 
 .card-tooltip--buff .brass-panel {
@@ -2032,7 +2320,7 @@ button:focus-visible {
 /* Top-Center Ultra-Thin Antique Brass Cornice Plaque */
 .shop-chrome-header {
   position: fixed;
-  top: 12px;
+  top: max(12px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   pointer-events: none;
@@ -2147,8 +2435,8 @@ button:focus-visible {
 /* Bottom-Right Antique Chamfered Brass "Return to Table" Plaque (Above 3 Relic Slots) */
 .shop-leave-anchor {
   position: fixed;
-  right: 16px;
-  bottom: 106px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(106px, calc(92px + env(safe-area-inset-bottom)));
   z-index: 42;
   pointer-events: none;
   display: flex;
@@ -2353,6 +2641,74 @@ button:focus-visible {
   50% { transform: translateY(-4px); }
 }
 
+@keyframes plaqueFloatUrging {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5.5px); }
+}
+
+@keyframes plaqueGlowBreath {
+  0%, 100% {
+    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 13px rgba(236, 215, 168, 0.24));
+  }
+  50% {
+    filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 24px rgba(243, 200, 103, 0.48));
+  }
+}
+
+@keyframes plaqueUrgeBreath {
+  0%, 100% {
+    transform: scale(1);
+    filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.94)) drop-shadow(0 0 18px rgba(243, 200, 103, 0.44));
+  }
+  50% {
+    transform: scale(1.045);
+    filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.96)) drop-shadow(0 0 32px rgba(243, 200, 103, 0.78));
+  }
+}
+
+@keyframes plaqueSweep {
+  0% { transform: translateX(0%) skewX(-24deg); opacity: 0; }
+  8% { opacity: 1; }
+  36% { transform: translateX(460%) skewX(-24deg); opacity: 0; }
+  100% { transform: translateX(460%) skewX(-24deg); opacity: 0; }
+}
+
+@keyframes plaqueArrowNudge {
+  0%, 100% { transform: translateX(0); opacity: 0.78; }
+  50% { transform: translateX(3.5px); opacity: 1; }
+}
+
+@keyframes plaqueArrowUrge {
+  0%, 100% { transform: translateX(0); opacity: 0.86; }
+  50% { transform: translateX(5px); opacity: 1; }
+}
+
+@keyframes whiskerBreath {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes subtitleCueFade {
+  0% { opacity: 0; transform: translateY(4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cueBreath {
+  0%, 100% { opacity: 0.64; }
+  50% { opacity: 0.98; }
+}
+
+@keyframes cueBreathUrge {
+  0%, 100% { opacity: 0.76; }
+  50% { opacity: 1; }
+}
+
+@keyframes orientPhoneTilt {
+  0%, 18% { transform: rotate(0deg); }
+  52%, 78% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
 @keyframes plaqueReveal {
   0% { opacity: 0; transform: translateY(8px) scale(0.96); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
@@ -2534,12 +2890,829 @@ button:focus-visible {
 }
 
 @media (max-height: 660px) {
-  .hud-tl, .hud-tr { top: 8px; }
-  .hud-bl, .hud-br { bottom: 8px; }
-  .table-action-zone { bottom: 8px; }
-  .shop-chrome-header { top: 8px; }
-  .shop-leave-anchor { bottom: 88px; right: 16px; }
+  .hud-tl, .hud-tr { top: max(8px, env(safe-area-inset-top)); }
+  .hud-bl, .hud-br { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .table-action-zone { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .shop-chrome-header { top: max(8px, env(safe-area-inset-top)); }
+  .shop-leave-anchor {
+    bottom: max(88px, calc(76px + env(safe-area-inset-bottom)));
+    right: max(16px, env(safe-area-inset-right));
+  }
   .scoring-banner { top: 54px; }
   .mini-tarot { width: 32px; height: 46px; }
   .relic-slot { width: 50px; height: 50px; }
+}
+
+/* ==========================================================================
+   11. Portrait Orientation Guard (Mobile Portrait Only — Hidden on Desktop)
+   ========================================================================== */
+
+.orientation-guard {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  pointer-events: auto;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(28, 21, 14, 0.86), rgba(4, 3, 3, 0.96) 76%);
+  backdrop-filter: blur(5px);
+}
+
+.orientation-guard__card {
+  width: min(332px, 90vw);
+  clip-path: var(--chamfer-lg);
+  background: linear-gradient(145deg, var(--brass-pale) 0%, var(--brass) 45%, #4a351b 82%, var(--brass-bright) 100%);
+  filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.98)) drop-shadow(0 0 18px rgba(200, 167, 107, 0.16));
+  animation: plaqueReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.orientation-guard__card > .brass-panel__inner {
+  clip-path: var(--chamfer-lg);
+  padding: 24px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 13px;
+}
+
+.orientation-guard__eyebrow {
+  font-size: 10px;
+  letter-spacing: 0.34em;
+  color: var(--brass-bright);
+  opacity: 0.86;
+}
+
+.orientation-guard__icon-wrap {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, rgba(200, 167, 107, 0.12), rgba(8, 7, 6, 0.72) 70%);
+  border: 1px solid rgba(200, 167, 107, 0.32);
+  clip-path: var(--chamfer-md);
+}
+
+.orientation-guard__svg {
+  width: 52px;
+  height: 52px;
+  overflow: visible;
+}
+
+.orientation-guard__phone {
+  transform-origin: 26px 26px;
+  animation: orientPhoneTilt 2.8s cubic-bezier(0.42, 0, 0.24, 1) infinite;
+}
+
+.orientation-guard__title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  color: var(--brass-pale);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+.orientation-guard__divider {
+  width: 72%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 167, 107, 0.48), transparent);
+}
+
+.orientation-guard__desc {
+  font-size: 12.5px;
+  line-height: 1.65;
+  letter-spacing: 0.08em;
+  color: var(--bone-soft);
+}
+
+.orientation-guard__dismiss {
+  margin-top: 4px;
+  min-height: 36px;
+  padding: 6px 18px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--bone-soft);
+  touch-action: manipulation;
+}
+
+@media (orientation: portrait) and (max-width: 760px) {
+  .orientation-guard {
+    display: flex;
+  }
+
+  .ui-root.allow-portrait .orientation-guard {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   12. Mobile Landscape & Compact Screen Adaptation
+       Strictly isolated inside mobile/short-viewport media queries.
+       Zero impact on PC 1280x720 desktop layout.
+   ========================================================================== */
+
+@media (max-height: 540px), (max-width: 900px) {
+  .brass-btn,
+  .eyes-plaque,
+  .mini-tarot,
+  .relic-slot,
+  .tooltip-close,
+  .tooltip-action-btn,
+  .util-btn {
+    touch-action: manipulation;
+  }
+
+  /* Title Overlay on Short Mobile Landscape */
+  .title-overlay {
+    padding: max(18px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+
+  .title-header {
+    gap: 6px;
+  }
+
+  .title-main {
+    font-size: clamp(32px, 6.2vw, 54px);
+    letter-spacing: 0.28em;
+    text-indent: 0.28em;
+  }
+
+  .title-tagline {
+    font-size: 11.5px;
+    letter-spacing: 0.34em;
+    text-indent: 0.34em;
+  }
+
+  .title-prompt {
+    padding: 7px 18px;
+    font-size: 13px;
+    letter-spacing: 0.36em;
+    text-indent: 0.36em;
+  }
+
+  .title-subhint {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+
+  /* Eyes Plaque Compact Touch Target */
+  .eyes-plaque-anchor {
+    top: clamp(56px, 16vh, 120px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .eyes-plaque {
+    padding: 7px 15px 7px 12px;
+    min-height: 36px;
+    gap: 7px;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+  }
+
+  .eyes-plaque-whisker {
+    left: -26px;
+    width: 26px;
+  }
+
+  /* Four-Corner HUD Compact Layout (Clear of 3D Tabletop, Safe Area Aware) */
+  .hud-tl {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    gap: 5px;
+    max-width: min(230px, 34vw);
+  }
+
+  .hud-meta-row {
+    gap: 5px;
+  }
+
+  .hud-round-plate .brass-panel__inner {
+    padding: 4px 9px;
+    gap: 5px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+  }
+
+  .hud-gold-plate .brass-panel__inner {
+    padding: 4px 9px;
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .opp-score-plate {
+    min-width: 150px;
+  }
+
+  .opp-score-plate .brass-panel__inner {
+    padding: 4px 10px;
+    gap: 10px;
+  }
+
+  .opp-score-label {
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .opp-score-value {
+    font-size: 16px;
+  }
+
+  .hud-tr {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+
+  .util-btn {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .util-btn__key {
+    display: none;
+  }
+
+  .hud-bl {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: max(8px, env(safe-area-inset-left));
+    gap: 5px;
+    max-width: min(238px, 34vw);
+  }
+
+  .ui-root.is-shop-mode .hud-bl {
+    max-width: min(310px, 46vw);
+  }
+
+  .player-score-plate {
+    min-width: 168px;
+  }
+
+  .player-score-plate .brass-panel__inner {
+    padding: 6px 10px 7px;
+    gap: 4px;
+  }
+
+  .player-score-title {
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+  }
+
+  .player-score-now {
+    font-size: 18px;
+  }
+
+  .player-score-target {
+    font-size: 10.5px;
+  }
+
+  .score-gauge {
+    height: 4px;
+  }
+
+  .player-resources {
+    gap: 5px;
+  }
+
+  .res-slot {
+    padding: 2px 6px;
+  }
+
+  .res-slot__label {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+
+  .res-slot__val {
+    font-size: 13px;
+  }
+
+  /* Single-Row Scrollable Miniature Tarot Tray (38~42px Touch-Friendly, Never Stacks Into Center) */
+  .card-tray-wrap {
+    max-width: 100%;
+    gap: 4px;
+  }
+
+  .card-tray {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: visible;
+    max-width: 100%;
+    gap: 5px;
+    padding: 3px 2px 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .card-tray::-webkit-scrollbar {
+    display: none;
+  }
+
+  .card-tray-banner {
+    font-size: 10.5px;
+    padding: 3px 7px;
+    gap: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .card-tray--empty {
+    font-size: 10.5px;
+    padding: 2px 6px;
+  }
+
+  .mini-tarot {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 52px;
+  }
+
+  /* Bottom-Right 50px Relic Slots */
+  .hud-br {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 4px;
+  }
+
+  .item-tray-caption {
+    font-size: 10px;
+    letter-spacing: 0.16em;
+  }
+
+  .item-tray {
+    gap: 5px;
+  }
+
+  .relic-slot {
+    width: 50px;
+    height: 50px;
+  }
+
+  .relic-slot__img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .relic-slot__name {
+    font-size: 8.5px;
+  }
+
+  /* Bottom-Center Action Bar (Fits Cleanly Between BL & BR HUD on 667x375 ~ 932x430) */
+  .table-action-zone {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    max-width: min(440px, calc(100vw - 332px));
+    gap: 4px;
+  }
+
+  .action-bar-plate .brass-panel__inner {
+    padding: 6px 10px;
+    gap: 5px;
+  }
+
+  .draft-bar-row {
+    gap: 8px;
+  }
+
+  .draft-bar-status {
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+  }
+
+  .draft-bar-status strong {
+    font-size: 13px;
+  }
+
+  .dice-pattern-readout {
+    min-height: 18px;
+    padding: 1px 6px;
+    gap: 6px;
+  }
+
+  .dice-pattern-name {
+    font-size: 12.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .dice-pattern-name.is-hint {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+
+  .dice-pattern-score {
+    font-size: 11px;
+  }
+
+  .dice-btn-row {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+
+  .dice-btn-row .brass-btn {
+    min-height: 32px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    gap: 4px;
+  }
+
+  .dice-btn-row .brass-btn--sm {
+    min-height: 30px;
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+
+  .draft-bar-row .brass-btn {
+    min-height: 32px;
+    padding: 5px 12px;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  .btn-badge {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+
+  .nudge-bar-row {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .nudge-die-label {
+    font-size: 11.5px;
+    padding-right: 4px;
+  }
+
+  .nudge-die-label strong {
+    font-size: 14px;
+  }
+
+  /* Subtitle Strip & Cue */
+  .subtitle-bar {
+    gap: 4px;
+    padding: 18px max(16px, env(safe-area-inset-right)) max(12px, calc(8px + env(safe-area-inset-bottom))) max(16px, env(safe-area-inset-left));
+  }
+
+  .ui-root.has-action-bar .subtitle-bar {
+    padding-bottom: max(84px, calc(76px + env(safe-area-inset-bottom)));
+  }
+
+  .subtitle-text {
+    max-width: min(560px, 82vw);
+    font-size: 13.5px;
+    line-height: 1.44;
+    letter-spacing: 0.08em;
+  }
+
+  .subtitle-cue {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    padding: 2px 10px;
+  }
+
+  /* Balatro Scoring Banner */
+  .scoring-banner {
+    top: max(40px, calc(34px + env(safe-area-inset-top)));
+    gap: 4px;
+  }
+
+  .scoring-banner__header {
+    padding: 2px 12px;
+    gap: 6px;
+  }
+
+  .scoring-banner__pattern {
+    font-size: 14px;
+    letter-spacing: 0.16em;
+  }
+
+  .scoring-equation {
+    gap: 6px;
+  }
+
+  .score-box {
+    min-width: 74px;
+  }
+
+  .score-box--total {
+    min-width: 90px;
+  }
+
+  .score-box__inner {
+    padding: 4px 10px;
+  }
+
+  .score-box__label {
+    font-size: 9px;
+    letter-spacing: 0.14em;
+  }
+
+  .score-box__num {
+    font-size: 20px;
+  }
+
+  .score-op {
+    font-size: 18px;
+  }
+
+  .scoring-step-caption {
+    min-height: 16px;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+  }
+
+  .floating-popup {
+    font-size: 16px;
+    padding: 3px 9px;
+  }
+
+  .floating-popup--gold,
+  .floating-popup--boom {
+    font-size: 20px;
+  }
+
+  /* 3D Shop Header & Leave Plaque */
+  .shop-chrome-header {
+    top: max(6px, env(safe-area-inset-top));
+    max-width: min(320px, 46vw);
+  }
+
+  .shop-chrome-header::before,
+  .shop-chrome-header::after {
+    display: none;
+  }
+
+  .shop-chrome-plate > .brass-panel__inner {
+    padding: 3px 12px 4px;
+    gap: 1px;
+  }
+
+  .shop-chrome-title {
+    font-size: 12px;
+    letter-spacing: 0.24em;
+    text-indent: 0.24em;
+  }
+
+  .shop-chrome-hint {
+    max-width: min(290px, 42vw);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+  }
+
+  .shop-leave-anchor {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(76px, calc(70px + env(safe-area-inset-bottom)));
+  }
+
+  .shop-leave-btn {
+    min-height: 34px;
+    padding: 6px 14px 6px 12px;
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
+  }
+
+  /* Tooltip Compact Touch Card */
+  .card-tooltip {
+    width: min(276px, calc(100vw - 24px));
+  }
+
+  .card-tooltip .brass-panel__inner {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+
+  .tooltip-title {
+    font-size: 14px;
+  }
+
+  .tooltip-desc {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .tooltip-close {
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+  }
+
+  .tooltip-action-btn {
+    min-height: 36px;
+    font-size: 12.5px;
+  }
+
+  /* Rules Compendium Modal (.rules-modal / .rules-sheet) */
+  .modal-backdrop {
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .rules-modal,
+  .rules-sheet {
+    width: min(860px, 96vw);
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .rules-modal > .brass-panel__inner,
+  .rules-sheet > .brass-panel__inner {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .modal-header {
+    padding-bottom: 6px;
+    gap: 10px;
+  }
+
+  .modal-title {
+    font-size: 15px;
+    letter-spacing: 0.16em;
+  }
+
+  .modal-subtitle {
+    font-size: 10.5px;
+  }
+
+  .rules-columns {
+    gap: 10px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rules-col {
+    gap: 5px;
+  }
+
+  .rules-col__heading {
+    padding: 4px 8px;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+  }
+
+  .rule-row {
+    padding: 5px 8px;
+    gap: 7px;
+  }
+
+  .rule-name {
+    font-size: 12px;
+  }
+
+  .rule-desc {
+    font-size: 10px;
+  }
+
+  .rule-score {
+    font-size: 12px;
+  }
+
+  .mini-die {
+    width: 17px;
+    height: 17px;
+    padding: 2px;
+  }
+
+  .mini-die__pip {
+    width: 3px;
+    height: 3px;
+  }
+
+  .mini-die--one .mini-die__pip {
+    width: 4px;
+    height: 4px;
+  }
+
+  .rules-footnote {
+    padding-top: 6px;
+    font-size: 10px;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  /* Round Result & Game Over Compact Cards */
+  .round-backdrop,
+  .gameover-backdrop {
+    padding: 12px;
+  }
+
+  .round-card > .brass-panel__inner,
+  .gameover-card > .brass-panel__inner {
+    padding: 14px 18px;
+    gap: 10px;
+  }
+
+  .result-title {
+    font-size: 22px;
+    letter-spacing: 0.22em;
+    text-indent: 0.22em;
+  }
+
+  .result-scores {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .result-side__num {
+    font-size: 20px;
+  }
+
+  .result-reward {
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+
+  .ledger-table {
+    padding: 8px 12px;
+    gap: 5px;
+  }
+
+  .ledger-row {
+    font-size: 11.5px;
+    padding-bottom: 4px;
+  }
+
+  .ledger-row strong {
+    font-size: 13.5px;
+  }
+}
+
+/* Narrow Portrait / Ultra-Compact Viewport (Single-Column Scrollable Folio & Stacked Safe HUD) */
+@media (max-height: 540px) and (min-width: 720px) {
+  .rules-columns {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .rules-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .hud-tl {
+    max-width: 56vw;
+  }
+
+  .hud-bl {
+    max-width: 54vw;
+  }
+
+  .player-score-plate {
+    min-width: 152px;
+  }
+
+  .mini-tarot {
+    width: 38px;
+    height: 50px;
+  }
+
+  .relic-slot {
+    width: 46px;
+    height: 46px;
+  }
+
+  .table-action-zone {
+    max-width: 94vw;
+    bottom: max(124px, calc(116px + env(safe-area-inset-bottom)));
+  }
+
+  .subtitle-bar {
+    padding-bottom: max(112px, calc(106px + env(safe-area-inset-bottom)));
+  }
+
+  .ui-root.has-action-bar .subtitle-bar {
+    padding-bottom: max(206px, calc(198px + env(safe-area-inset-bottom)));
+  }
+
+  .shop-chrome-header {
+    top: max(54px, calc(48px + env(safe-area-inset-top)));
+    max-width: 90vw;
+  }
+
+  .shop-chrome-hint {
+    max-width: 82vw;
+  }
+
+  .shop-leave-anchor {
+    bottom: max(76px, calc(70px + env(safe-area-inset-bottom)));
+  }
+
+  .card-tooltip {
+    width: min(296px, calc(100vw - 24px));
+  }
+
+  .rule-row {
+    grid-template-columns: 1fr auto;
+    row-gap: 4px;
+  }
+
+  .rule-dice-set {
+    grid-column: 1 / -1;
+  }
 }

@@ -272,6 +272,15 @@
           <span class="pill-label-hide-xs">独立窗口</span>
         </a>
 
+        <button id="btn-stage-download" class="glass-pill" type="button" title="下载离线本地版（含源码与说明）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+          <span class="pill-label-hide-xs">本地下载</span>
+        </button>
+
         <button id="btn-stage-fullscreen" class="glass-pill" type="button" title="全屏游玩">
           <svg id="icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"></path>
@@ -464,6 +473,106 @@
         <button id="btn-iap-open-shop" class="btn-secondary" type="button" hidden>去领欢乐豆</button>
         <button id="btn-iap-confirm" class="btn-primary" type="button">确认支付</button>
       </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       FROSTED OFFLINE GAME DOWNLOAD MODAL (Client-Side On-The-Fly Packaging)
+       ===================================================================== -->
+  <div id="download-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="download-modal-title">
+    <div class="modal-panel download-modal-panel glass-surface">
+      <header class="modal-header">
+        <div>
+          <p class="modal-eyebrow">OFFLINE PACKAGE · 纯前端实时打包 · 免登录</p>
+          <h2 id="download-modal-title" class="modal-title">下载本地离线版</h2>
+        </div>
+        <button id="btn-download-close" class="glass-pill glass-pill-icon" type="button" aria-label="关闭下载窗口 (Esc)" title="关闭 (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </header>
+
+      <div id="download-meta-bar" class="download-meta-bar">
+        <span id="download-meta-files" class="iap-chip">完整自包含离线包</span>
+        <span id="download-meta-size" class="iap-chip">MIT 开源</span>
+        <span class="iap-chip">断网可玩 · 无需安装环境</span>
+      </div>
+
+      <div id="download-progress" class="download-progress" hidden role="status" aria-live="polite">
+        <span class="spinner download-progress-spinner" aria-hidden="true"></span>
+        <span id="download-progress-text" class="download-progress-text">正在打包离线文件…</span>
+      </div>
+
+      <div class="download-options-grid">
+        <div class="download-option-card is-recommended">
+          <div class="download-option-head">
+            <span class="wallet-pack-badge">推荐 · 含完整源码与说明</span>
+            <span id="download-zip-size" class="download-option-size">ZIP 压缩包</span>
+          </div>
+          <h3 class="download-option-title">完整离线收藏包（.zip）</h3>
+          <p class="download-option-desc">
+            解压后直接双击 <code>点我直接玩.html</code> 即可开玩；包内完整附带小白图文使用说明与全部原始源码、素材和依赖库。
+          </p>
+          <button id="btn-download-zip" class="btn-primary download-option-btn" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+            </svg>
+            <span>下载完整离线包 (.zip)</span>
+          </button>
+        </div>
+
+        <div class="download-option-card">
+          <div class="download-option-head">
+            <span class="download-badge-quiet">免解压 · 单文件直玩</span>
+            <span id="download-html-size" class="download-option-size">1 个 HTML</span>
+          </div>
+          <h3 class="download-option-title">极速单文件直玩版（.html）</h3>
+          <p class="download-option-desc">
+            已将游戏全部脚本、样式与引擎合并进单个网页文件。无需解压，下载后双击用浏览器打开即可断网畅玩（不含拆分源码）。
+          </p>
+          <button id="btn-download-html" class="btn-secondary download-option-btn" type="button">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path>
+              <path d="M14 2v6h6"></path>
+              <path d="M12 18v-6"></path>
+              <path d="m9 15 3 3 3-3"></path>
+            </svg>
+            <span>仅下载单文件 (.html)</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="download-contents-box" aria-label="完整包内文件结构说明">
+        <div class="download-contents-head">
+          <span class="wallet-section-title">完整包目录一览</span>
+          <span id="download-folder-name" class="download-folder-name">001-离线版/</span>
+        </div>
+        <ul class="download-contents-list">
+          <li>
+            <code>点我直接玩.html</code>
+            <span>小白直接双击用浏览器开玩，已自动解决本地跨域限制，断网可玩</span>
+          </li>
+          <li>
+            <code>使用说明.html / .txt</code>
+            <span>零基础 3 步打开指南、玩法攻略、操作按键表与灵感原图档案</span>
+          </li>
+          <li>
+            <code>source/</code>
+            <span>完整可读的原始源码、全部素材与共享依赖库，方便学习或二创</span>
+          </li>
+          <li>
+            <code>LICENSE.txt</code>
+            <span>MIT 开源协议声明</span>
+          </li>
+        </ul>
+      </section>
+
+      <footer class="wallet-footer">
+        <span>提示：下载 <code>.zip</code> 后请<strong>先完整解压缩</strong>再双击「点我直接玩.html」；推荐使用 Chrome / Edge / Safari / Firefox 打开（微信/QQ 内置预览可能会拦截本地脚本）。</span>
+      </footer>
     </div>
   </div>
 

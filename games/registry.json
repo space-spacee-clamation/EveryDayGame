@@ -47,6 +47,65 @@
             "caption": "小黑盒 @末怕Solitaire 原始脑洞帖"
           }
         ]
+      },
+      "package": {
+        "files": [
+          {
+            "path": "assets/css/style.css",
+            "size": 83609
+          },
+          {
+            "path": "assets/js/art-assets.js",
+            "size": 124986
+          },
+          {
+            "path": "assets/js/audio.js",
+            "size": 41382
+          },
+          {
+            "path": "assets/js/cg-engine.js",
+            "size": 251753
+          },
+          {
+            "path": "assets/js/main.js",
+            "size": 62244
+          },
+          {
+            "path": "assets/js/rules.js",
+            "size": 61228
+          },
+          {
+            "path": "assets/js/ui.js",
+            "size": 87871
+          },
+          {
+            "path": "cover.svg",
+            "size": 9333
+          },
+          {
+            "path": "index.html",
+            "size": 688
+          },
+          {
+            "path": "inspiration/01-xiaoheihe-post.jpg",
+            "size": 219470
+          },
+          {
+            "path": "meta.json",
+            "size": 2061
+          }
+        ],
+        "sharedDeps": [
+          {
+            "path": "assets/js/edg-sdk.js",
+            "size": 28753
+          },
+          {
+            "path": "assets/vendor/three.module.min.js",
+            "size": 691648
+          }
+        ],
+        "totalBytes": 1665026
       }
     }
   ]

@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { discoverSharedDependencies } from "../assets/js/packager-core.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -46,6 +47,65 @@ function findFirstExisting(dir, candidates) {
     if (existsFile(path.join(dir, name))) return name;
   }
   return "";
+}
+
+const IGNORED_FILE_NAMES = new Set([".DS_Store", "Thumbs.db", "desktop.ini"]);
+
+function collectGameFiles(gameDir, relBase = "") {
+  const results = [];
+  const entries = fs
+    .readdirSync(gameDir, { withFileTypes: true })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || IGNORED_FILE_NAMES.has(entry.name)) continue;
+    const abs = path.join(gameDir, entry.name);
+    const rel = relBase ? `${relBase}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) {
+      results.push(...collectGameFiles(abs, rel));
+    } else if (entry.isFile()) {
+      const size = fs.statSync(abs).size;
+      results.push({ path: rel, size });
+    }
+  }
+  return results;
+}
+
+function buildPackageManifest(slug, gameDir, errors) {
+  const files = collectGameFiles(gameDir);
+  const gameRepoPaths = files.map((f) => `games/${slug}/${f.path}`);
+
+  const readRepoText = (repoPath) => {
+    const abs = path.join(ROOT, repoPath);
+    if (!existsFile(abs)) return null;
+    try {
+      return fs.readFileSync(abs, "utf8");
+    } catch {
+      return null;
+    }
+  };
+
+  const discoveredShared = discoverSharedDependencies(slug, gameRepoPaths, readRepoText);
+  const sharedDeps = [];
+
+  for (const depPath of discoveredShared) {
+    const abs = path.join(ROOT, depPath);
+    if (!existsFile(abs)) {
+      errors.push(`[${slug}] Referenced shared asset not found: ${depPath}`);
+      continue;
+    }
+    sharedDeps.push({ path: depPath, size: fs.statSync(abs).size });
+  }
+
+  let totalBytes = 0;
+  for (const f of files) totalBytes += f.size;
+  for (const d of sharedDeps) totalBytes += d.size;
+
+  return {
+    files,
+    sharedDeps,
+    totalBytes,
+  };
 }
 
 function discoverInspirationScreenshots(gameDir) {
@@ -185,6 +245,8 @@ function main() {
       ? meta.tags.map((t) => String(t).trim()).filter(Boolean)
       : [];
 
+    const pkg = buildPackageManifest(slug, gameDir, errors);
+
     games.push({
       slug,
       issue,
@@ -209,6 +271,7 @@ function main() {
         note: String(insp.note || "").trim(),
         screenshots,
       },
+      package: pkg,
     });
   }
 

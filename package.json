@@ -8,6 +8,7 @@
     "dev": "node scripts/dev.mjs",
     "sync": "node scripts/build-registry.mjs",
     "validate": "node scripts/build-registry.mjs --check",
+    "pack": "node scripts/pack-game.mjs",
     "new-game": "node scripts/new-game.mjs"
   },
   "engines": {

@@ -198,6 +198,14 @@ export class GameUI {
     this._shopCancelBurn = null;
     this._shopLeaveCb = null;
 
+    // Pinned touch tooltip state (zero impact on desktop mouse hover)
+    this._tooltipPinned = false;
+    this._tooltipAnchorEl = null;
+    this._tooltipDismissCb = null;
+    this._tooltipActionCb = null;
+    this._tooltipOutsideTimer = null;
+    this._tooltipOutsideHandler = null;
+
     this._buildBaseDOM();
     this._bindGlobalHoverAudio();
   }
@@ -407,19 +415,23 @@ export class GameUI {
     this.nudgeControlsEl.className = 'brass-panel action-bar-plate is-hidden';
     this.actionZone.appendChild(this.nudgeControlsEl);
 
-    // 6. Cinematic Subtitle Strip
+    // 6. Cinematic Subtitle Strip (+ Optional Eyes Plaque Cue Footer)
     this.subtitleBar = document.createElement('div');
     this.subtitleBar.className = 'subtitle-bar';
-    this.subtitleBar.innerHTML = `<div class="subtitle-text" data-sub="text"></div>`;
+    this.subtitleBar.innerHTML = `
+      <div class="subtitle-text" data-sub="text"></div>
+      <div class="subtitle-cue is-hidden" data-sub="cue"></div>
+    `;
     this.root.appendChild(this.subtitleBar);
     this._subtitleTextEl = this.subtitleBar.querySelector('[data-sub="text"]');
+    this._subtitleCueEl = this.subtitleBar.querySelector('[data-sub="cue"]');
 
     // 7. Floating Score Popups Layer
     this.popupLayer = document.createElement('div');
     this.popupLayer.className = 'floating-popup-layer';
     this.root.appendChild(this.popupLayer);
 
-    // 8. Hover Tooltip
+    // 8. Hover & Touch-Pinned Tooltip
     this.tooltipEl = document.createElement('div');
     this.tooltipEl.className = 'card-tooltip';
     this.tooltipEl.innerHTML = `
@@ -427,15 +439,21 @@ export class GameUI {
         <div class="brass-panel__inner">
           <div class="tooltip-head">
             <div class="tooltip-title" data-tt="title"></div>
-            <div class="tooltip-badges">
-              <span class="tooltip-owner is-hidden" data-tt="owner"></span>
-              <span class="tooltip-tag" data-tt="tag"></span>
+            <div class="tooltip-head-right">
+              <div class="tooltip-badges">
+                <span class="tooltip-owner is-hidden" data-tt="owner"></span>
+                <span class="tooltip-tag" data-tt="tag"></span>
+              </div>
+              <button type="button" class="tooltip-close is-hidden" data-tt="close" aria-label="关闭说明">×</button>
             </div>
           </div>
           <div class="tooltip-divider"></div>
           <div class="tooltip-desc" data-tt="desc"></div>
           <div class="tooltip-flavor is-hidden" data-tt="flavor"></div>
           <div class="tooltip-price is-hidden" data-tt="price"></div>
+          <div class="tooltip-action is-hidden" data-tt="actionWrap">
+            <button type="button" class="brass-btn tooltip-action-btn" data-tt="actionBtn"></button>
+          </div>
         </div>
       </div>
     `;
@@ -444,12 +462,77 @@ export class GameUI {
       title: this.tooltipEl.querySelector('[data-tt="title"]'),
       owner: this.tooltipEl.querySelector('[data-tt="owner"]'),
       tag: this.tooltipEl.querySelector('[data-tt="tag"]'),
+      close: this.tooltipEl.querySelector('[data-tt="close"]'),
       desc: this.tooltipEl.querySelector('[data-tt="desc"]'),
       flavor: this.tooltipEl.querySelector('[data-tt="flavor"]'),
       price: this.tooltipEl.querySelector('[data-tt="price"]'),
+      actionWrap: this.tooltipEl.querySelector('[data-tt="actionWrap"]'),
+      actionBtn: this.tooltipEl.querySelector('[data-tt="actionBtn"]'),
     };
 
-    // 9. Dynamic Modal & Screen Overlays (mounted cleanly on demand)
+    this._ttEls.close?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      audio.playClick();
+      this._dismissPinnedTooltip();
+    });
+
+    this._ttEls.actionBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (this._ttEls.actionBtn.disabled) return;
+      audio.unlock();
+      audio.playClick();
+      const actionFn = this._tooltipActionCb;
+      this.hideCardTooltip();
+      if (typeof actionFn === 'function') {
+        actionFn();
+      }
+    });
+
+    // 9. Portrait Orientation Guard (CSS-gated to mobile portrait only; hidden on desktop)
+    this.orientationGuardEl = document.createElement('div');
+    this.orientationGuardEl.className = 'orientation-guard';
+    this.orientationGuardEl.setAttribute('role', 'dialog');
+    this.orientationGuardEl.setAttribute('aria-modal', 'false');
+    this.orientationGuardEl.setAttribute('aria-label', '建议横置设备入局');
+    this.orientationGuardEl.innerHTML = `
+      <div class="brass-panel orientation-guard__card">
+        <div class="brass-panel__inner">
+          <div class="orientation-guard__eyebrow">骨 盅 诡 局 · SKULL DICE</div>
+          <div class="orientation-guard__icon-wrap" aria-hidden="true">
+            <svg class="orientation-guard__svg" viewBox="0 0 52 52" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M9 21 A18 18 0 0 1 28 8" stroke="#c8a76b" stroke-width="1.35" stroke-dasharray="2.5 2.5" opacity="0.82"/>
+              <path d="M25.5 5.2 L29.5 8.1 L25.6 11.2" stroke="#f3c867" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"/>
+              <path d="M43 31 A18 18 0 0 1 24 44" stroke="#c8a76b" stroke-width="1.35" stroke-dasharray="2.5 2.5" opacity="0.58"/>
+              <g class="orientation-guard__phone">
+                <polygon points="20,13 32,13 35,16 35,36 32,39 20,39 17,36 17,16" fill="#14110e" stroke="#ecd7a8" stroke-width="1.6"/>
+                <rect x="20.5" y="17" width="11" height="17" fill="#090807" stroke="#8c7248" stroke-width="1"/>
+                <polygon points="26,22.5 28.8,25.5 26,28.5 23.2,25.5" fill="#f3c867" opacity="0.9"/>
+                <rect x="24.5" y="35.6" width="3" height="1.4" fill="#c8a76b"/>
+              </g>
+            </svg>
+          </div>
+          <div class="orientation-guard__title">请 横 置 设 备 入 局</div>
+          <div class="orientation-guard__divider"></div>
+          <p class="orientation-guard__desc">横屏可完整呈现 3D 暗黑牌桌、骨骰与三层货架</p>
+          <button type="button" class="brass-btn brass-btn--sm orientation-guard__dismiss" data-act="allowPortrait">
+            <span>仍以竖屏继续</span>
+          </button>
+        </div>
+      </div>
+    `;
+    this.orientationGuardEl.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+    this.orientationGuardEl.querySelector('[data-act="allowPortrait"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      audio.playClick();
+      this.root.classList.add('allow-portrait');
+    });
+    this.root.appendChild(this.orientationGuardEl);
+
+    // 10. Dynamic Modal & Screen Overlays (mounted cleanly on demand)
     this.titleEl = null;
     this.rulesModalEl = null;
     this.shopEl = null;
@@ -463,6 +546,7 @@ export class GameUI {
     this.root.addEventListener(
       'pointerover',
       (e) => {
+        if (e.pointerType === 'touch') return;
         const target = e.target?.closest?.('.brass-btn:not(:disabled), .eyes-plaque, .relic-slot--usable, .mini-tarot');
         if (target && !target.contains(e.relatedTarget)) {
           audio.playHover();
@@ -645,9 +729,20 @@ export class GameUI {
   // Eyes Side Interactive Plaque (Near 👀 in Dark Background)
   // ==========================================================================
 
-  showEyesPlaque(label, onClick) {
+  _clearSubtitleCue() {
+    if (this._subtitleCueEl) {
+      this._subtitleCueEl.classList.add('is-hidden');
+      this._subtitleCueEl.classList.remove('is-urging');
+      this._subtitleCueEl.innerHTML = '';
+    }
+    this.subtitleBar.classList.remove('has-cue');
+  }
+
+  showEyesPlaque(label, onClick, opts = {}) {
+    const { hintText = '', urging = false } = (opts && typeof opts === 'object') ? opts : {};
+
     this.eyesPlaqueAnchor.innerHTML = '';
-    this.eyesPlaqueAnchor.classList.remove('is-hidden');
+    this.eyesPlaqueAnchor.classList.remove('is-hidden', 'is-urging');
 
     const whisker = document.createElement('span');
     whisker.className = 'eyes-plaque-whisker';
@@ -656,7 +751,11 @@ export class GameUI {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'eyes-plaque';
-    btn.innerHTML = `<span class="eyes-plaque__glyph">❖</span><span>${escapeHtml(label || '入局')}</span>`;
+    btn.innerHTML = `
+      <span class="eyes-plaque__sweep" aria-hidden="true"></span>
+      <span class="eyes-plaque__arrow" aria-hidden="true">▸</span>
+      <span class="eyes-plaque__label">${escapeHtml(label || '入局')}</span>
+    `;
 
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -666,20 +765,113 @@ export class GameUI {
     });
 
     this.eyesPlaqueAnchor.appendChild(btn);
+
+    const cleanHint = String(hintText ?? '').trim();
+    if (cleanHint && this._subtitleCueEl) {
+      this._subtitleCueEl.innerHTML = `
+        <span class="subtitle-cue__orn" aria-hidden="true">▸</span>
+        <span>${escapeHtml(cleanHint)}</span>
+      `;
+      this._subtitleCueEl.classList.remove('is-hidden', 'is-urging');
+      this.subtitleBar.classList.add('has-cue');
+    } else {
+      this._clearSubtitleCue();
+    }
+
+    if (urging) {
+      this.setEyesPlaqueUrging(true);
+    }
+
+    // Gentle right-edge safeguard on narrow mobile viewports (no-op on 1280px desktop)
+    requestAnimationFrame(() => {
+      if (this.eyesPlaqueAnchor.classList.contains('is-hidden')) return;
+      const rect = this.eyesPlaqueAnchor.getBoundingClientRect();
+      const vw = window.innerWidth;
+      if (rect.width > 0 && rect.right > vw - 12) {
+        const clampedLeft = Math.max(40, vw - rect.width - 12);
+        this.eyesPlaqueAnchor.style.left = `${Math.round(clampedLeft)}px`;
+      }
+    });
+  }
+
+  setEyesPlaqueUrging(active = true) {
+    const isVisible = !this.eyesPlaqueAnchor.classList.contains('is-hidden');
+    const next = Boolean(active) && isVisible;
+    this.eyesPlaqueAnchor.classList.toggle('is-urging', next);
+    const btn = this.eyesPlaqueAnchor.querySelector('.eyes-plaque');
+    if (btn) btn.classList.toggle('is-urging', next);
+    if (this._subtitleCueEl) {
+      this._subtitleCueEl.classList.toggle('is-urging', next);
+    }
   }
 
   hideEyesPlaque() {
     this.eyesPlaqueAnchor.classList.add('is-hidden');
+    this.eyesPlaqueAnchor.classList.remove('is-urging');
     this.eyesPlaqueAnchor.innerHTML = '';
+    this._clearSubtitleCue();
   }
 
   // ==========================================================================
-  // Card & Relic Hover Tooltip (Safe Viewport Clamped)
+  // Card & Relic Hover / Touch-Pinned Tooltip (Safe Viewport Clamped)
   // ==========================================================================
 
-  showCardTooltip(card, x = 0, y = 0, ownerLabel = '', priceLine = null) {
+  _unbindTooltipOutsideDismiss() {
+    if (this._tooltipOutsideTimer) {
+      clearTimeout(this._tooltipOutsideTimer);
+      this._tooltipOutsideTimer = null;
+    }
+    if (this._tooltipOutsideHandler) {
+      document.removeEventListener('pointerdown', this._tooltipOutsideHandler, false);
+      this._tooltipOutsideHandler = null;
+    }
+  }
+
+  _bindTooltipOutsideDismiss() {
+    this._unbindTooltipOutsideDismiss();
+    this._tooltipOutsideTimer = setTimeout(() => {
+      this._tooltipOutsideTimer = null;
+      if (!this._tooltipPinned) return;
+      this._tooltipOutsideHandler = (e) => {
+        if (!this._tooltipPinned) return;
+        if (this.tooltipEl.contains(e.target)) return;
+        // Let clicking the same trigger element toggle cleanly inside its own handler
+        if (this._tooltipAnchorEl && this._tooltipAnchorEl.contains(e.target)) return;
+        this._dismissPinnedTooltip();
+      };
+      document.addEventListener('pointerdown', this._tooltipOutsideHandler, false);
+    }, 0);
+  }
+
+  _dismissPinnedTooltip() {
+    const dismissCb = this._tooltipDismissCb;
+    this.hideCardTooltip();
+    if (typeof dismissCb === 'function') {
+      dismissCb();
+    }
+  }
+
+  isTooltipPinned() {
+    return Boolean(this._tooltipPinned);
+  }
+
+  showCardTooltip(card, x = 0, y = 0, ownerLabel = '', priceLine = null, opts = {}) {
     let resolvedOwner = '';
     let resolvedPrice = priceLine;
+    let resolvedOpts = (opts && typeof opts === 'object') ? opts : {};
+
+    // Defensive fallback if caller passed opts in the 5th argument slot
+    if (
+      !opts &&
+      priceLine &&
+      typeof priceLine === 'object' &&
+      ('pinned' in priceLine || 'action' in priceLine || 'onDismiss' in priceLine) &&
+      !('text' in priceLine) &&
+      !('label' in priceLine)
+    ) {
+      resolvedOpts = priceLine;
+      resolvedPrice = null;
+    }
 
     if (ownerLabel && typeof ownerLabel === 'object') {
       resolvedOwner = String(ownerLabel.ownerLabel ?? ownerLabel.owner ?? '');
@@ -699,6 +891,9 @@ export class GameUI {
       resolvedPrice = resolvedOwner;
       resolvedOwner = '';
     }
+
+    // Always clean prior pinned outside-dismiss listeners before re-rendering
+    this._unbindTooltipOutsideDismiss();
 
     if (!card || card.isBack) {
       this._renderTooltipContent({
@@ -730,8 +925,48 @@ export class GameUI {
       });
     }
 
+    const isPinned = Boolean(resolvedOpts.pinned);
+    if (isPinned) {
+      this._tooltipPinned = true;
+      this._tooltipAnchorEl = resolvedOpts.anchorEl || null;
+      this._tooltipDismissCb = typeof resolvedOpts.onDismiss === 'function' ? resolvedOpts.onDismiss : null;
+      this.tooltipEl.classList.add('is-pinned');
+      this._ttEls.close?.classList.remove('is-hidden');
+
+      const action = resolvedOpts.action && typeof resolvedOpts.action === 'object' ? resolvedOpts.action : null;
+      if (action && action.label && this._ttEls.actionWrap && this._ttEls.actionBtn) {
+        const tone = action.tone === 'burn' ? 'burn' : action.tone === 'buy' ? 'buy' : 'primary';
+        const baseBtnCls =
+          tone === 'burn'
+            ? 'brass-btn brass-btn--crimson tooltip-action-btn tooltip-action-btn--burn'
+            : tone === 'buy'
+            ? 'brass-btn tooltip-action-btn tooltip-action-btn--buy'
+            : 'brass-btn brass-btn--primary tooltip-action-btn tooltip-action-btn--primary';
+        this._ttEls.actionBtn.className = baseBtnCls;
+        this._ttEls.actionBtn.textContent = String(action.label);
+        this._ttEls.actionBtn.disabled = Boolean(action.disabled);
+        this._tooltipActionCb = typeof action.onClick === 'function' ? action.onClick : null;
+        this._ttEls.actionWrap.classList.remove('is-hidden');
+      } else {
+        this._tooltipActionCb = null;
+        this._ttEls.actionWrap?.classList.add('is-hidden');
+      }
+
+      if (resolvedOpts.autoDismissOnOutside !== false) {
+        this._bindTooltipOutsideDismiss();
+      }
+    } else {
+      this._tooltipPinned = false;
+      this._tooltipAnchorEl = null;
+      this._tooltipDismissCb = null;
+      this._tooltipActionCb = null;
+      this.tooltipEl.classList.remove('is-pinned');
+      this._ttEls.close?.classList.add('is-hidden');
+      this._ttEls.actionWrap?.classList.add('is-hidden');
+    }
+
     this.tooltipEl.classList.add('is-visible');
-    this._positionTooltip(x, y);
+    this._positionTooltip(x, y, isPinned);
   }
 
   _renderTooltipContent({ title, kind, tagText, ownerLabel, desc, flavor, priceLine }) {
@@ -795,22 +1030,41 @@ export class GameUI {
     }
   }
 
-  _positionTooltip(rawX, rawY) {
+  _positionTooltip(rawX, rawY, isPinned = false) {
     const margin = 14;
     const offset = 18;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const rect = this.tooltipEl.getBoundingClientRect();
     const w = rect.width || 274;
-    const h = rect.height || 140;
+    const h = Math.min(rect.height || 140, Math.max(120, vh - margin * 2));
 
-    let left = (Number(rawX) || vw * 0.5) + offset;
-    let top = (Number(rawY) || vh * 0.5) - h * 0.35;
+    const px = Number(rawX) || vw * 0.5;
+    const py = Number(rawY) || vh * 0.5;
 
-    // Flip left if overflowing right edge
-    if (left + w + margin > vw) {
-      left = (Number(rawX) || vw * 0.5) - w - offset;
+    let left;
+    let top;
+
+    if (isPinned && (vw <= 900 || vh <= 540)) {
+      // Smart centered / opposite-side docking on narrow or short touch screens — never clips viewport
+      if (vw < 540) {
+        left = (vw - w) * 0.5;
+        top = (vh - h) * 0.44;
+      } else {
+        const sidePad = Math.max(margin, Math.round(vw * 0.05));
+        left = px < vw * 0.5 ? vw - w - sidePad : sidePad;
+        top = (vh - h) * 0.48;
+      }
+    } else {
+      left = px + offset;
+      top = py - h * 0.35;
+
+      // Flip left if overflowing right edge
+      if (left + w + margin > vw) {
+        left = px - w - offset;
+      }
     }
+
     left = Math.max(margin, Math.min(vw - w - margin, left));
     top = Math.max(margin, Math.min(vh - h - margin, top));
 
@@ -819,7 +1073,14 @@ export class GameUI {
   }
 
   hideCardTooltip() {
-    this.tooltipEl.classList.remove('is-visible');
+    this._unbindTooltipOutsideDismiss();
+    this._tooltipPinned = false;
+    this._tooltipAnchorEl = null;
+    this._tooltipDismissCb = null;
+    this._tooltipActionCb = null;
+    this.tooltipEl.classList.remove('is-visible', 'is-pinned');
+    this._ttEls.close?.classList.add('is-hidden');
+    this._ttEls.actionWrap?.classList.add('is-hidden');
   }
 
   // ==========================================================================
@@ -1070,7 +1331,13 @@ export class GameUI {
 
       el.appendChild(face);
 
+      let lastPointerType = 'mouse';
+      el.addEventListener('pointerdown', (e) => {
+        lastPointerType = e.pointerType || 'mouse';
+      });
+
       const handleMove = (e) => {
+        if (e.pointerType === 'touch') return;
         if (burnCardMode) {
           const badge = isDebuff ? '厄咒 · 建议焚毁' : '我方持牌';
           this.showCardTooltip(card, e.clientX, e.clientY, badge, {
@@ -1087,8 +1354,12 @@ export class GameUI {
       };
 
       el.addEventListener('pointerenter', handleMove);
-      el.addEventListener('pointermove', (e) => this._positionTooltip(e.clientX, e.clientY));
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        this._positionTooltip(e.clientX, e.clientY);
+      });
       el.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'touch') return;
         this.hideCardTooltip();
         if (typeof onLeaveCard === 'function') {
           onLeaveCard(card, e, ownerKey, origIdx);
@@ -1112,6 +1383,26 @@ export class GameUI {
           if (typeof onPickDebuff === 'function') {
             onPickDebuff(card, origIdx);
           }
+        });
+      } else {
+        // Touch-only tap inspection for held miniature tarot cards (desktop mouse click unchanged)
+        el.addEventListener('click', (e) => {
+          const ptrType = e.pointerType || lastPointerType;
+          if (ptrType !== 'touch') return;
+          e.stopPropagation();
+          audio.unlock();
+          audio.playClick();
+          if (this._tooltipPinned && this._tooltipAnchorEl === el) {
+            this.hideCardTooltip();
+            return;
+          }
+          const r = el.getBoundingClientRect();
+          const cx = e.clientX || (r.left + r.width * 0.5);
+          const cy = e.clientY || (r.top + r.height * 0.5);
+          this.showCardTooltip(card, cx, cy, ownerLabel, null, {
+            pinned: true,
+            anchorEl: el,
+          });
         });
       }
 
@@ -1184,18 +1475,59 @@ export class GameUI {
 
       const tooltipOwner = isArmed ? '已就绪 · 再次点击取消' : usable ? '点击发动' : '当前阶段不可用';
 
+      let lastPointerType = 'mouse';
+      slot.addEventListener('pointerdown', (e) => {
+        lastPointerType = e.pointerType || 'mouse';
+      });
+
       slot.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'touch') return;
         this.showCardTooltip({ ...item, kind: 'item' }, e.clientX, e.clientY, tooltipOwner);
         if (typeof onHoverItem === 'function') onHoverItem(item, e, i);
       });
-      slot.addEventListener('pointermove', (e) => this._positionTooltip(e.clientX, e.clientY));
+      slot.addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        this._positionTooltip(e.clientX, e.clientY);
+      });
       slot.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'touch') return;
         this.hideCardTooltip();
         if (typeof onLeaveItem === 'function') onLeaveItem(item, e, i);
       });
 
       slot.addEventListener('click', (e) => {
         e.stopPropagation();
+        const ptrType = e.pointerType || lastPointerType;
+        if (ptrType === 'touch') {
+          audio.unlock();
+          if (isArmed) {
+            this.hideCardTooltip();
+            if (typeof onUseItem === 'function') onUseItem(item, i);
+            return;
+          }
+          audio.playClick();
+          if (this._tooltipPinned && this._tooltipAnchorEl === slot) {
+            this.hideCardTooltip();
+            return;
+          }
+          const r = slot.getBoundingClientRect();
+          const cx = e.clientX || (r.left + r.width * 0.5);
+          const cy = e.clientY || (r.top + r.height * 0.5);
+          this.showCardTooltip({ ...item, kind: 'item' }, cx, cy, tooltipOwner, null, {
+            pinned: true,
+            anchorEl: slot,
+            action: usable
+              ? {
+                  label: '发动禁忌道具',
+                  tone: 'primary',
+                  onClick: () => {
+                    if (typeof onUseItem === 'function') onUseItem(item, i);
+                  },
+                }
+              : null,
+          });
+          return;
+        }
         if (!usable && !isArmed) return;
         this.hideCardTooltip();
         if (typeof onUseItem === 'function') onUseItem(item, i);
@@ -1624,7 +1956,7 @@ export class GameUI {
     const backdrop = document.createElement('div');
     backdrop.className = 'modal-backdrop';
     backdrop.innerHTML = `
-      <div class="brass-panel rules-modal" role="dialog" aria-modal="true" aria-label="牌型图鉴">
+      <div class="brass-panel rules-modal rules-sheet" role="dialog" aria-modal="true" aria-label="牌型图鉴">
         <div class="brass-panel__inner">
           <div class="modal-header">
             <div class="modal-title-group">

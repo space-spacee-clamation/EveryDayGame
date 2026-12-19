@@ -16,6 +16,11 @@ import {
   wallet,
 } from "./wallet.js";
 import {
+  downloadGameStandaloneHtml,
+  downloadGameZip,
+  getGamePackageSummary,
+} from "./exporter.js";
+import {
   buildGameUrl,
   escapeHtml,
   formatDateMonth,
@@ -47,6 +52,11 @@ const state = {
   walletModalOpen: false,
   walletResetArmed: false,
   pendingIap: null,
+  downloadModal: {
+    open: false,
+    game: null,
+    busy: false,
+  },
 };
 
 const els = {
@@ -81,6 +91,7 @@ const els = {
   iconVolOff: document.getElementById("icon-vol-off"),
   labelStageMute: document.getElementById("label-stage-mute"),
   btnStageNewtab: document.getElementById("btn-stage-newtab"),
+  btnStageDownload: document.getElementById("btn-stage-download"),
   btnStageFullscreen: document.getElementById("btn-stage-fullscreen"),
   iconFsEnter: document.getElementById("icon-fs-enter"),
   iconFsExit: document.getElementById("icon-fs-exit"),
@@ -129,6 +140,19 @@ const els = {
   btnIapOpenShop: document.getElementById("btn-iap-open-shop"),
   btnIapConfirm: document.getElementById("btn-iap-confirm"),
 
+  downloadModal: document.getElementById("download-modal"),
+  btnDownloadClose: document.getElementById("btn-download-close"),
+  downloadModalTitle: document.getElementById("download-modal-title"),
+  downloadMetaFiles: document.getElementById("download-meta-files"),
+  downloadMetaSize: document.getElementById("download-meta-size"),
+  downloadProgress: document.getElementById("download-progress"),
+  downloadProgressText: document.getElementById("download-progress-text"),
+  downloadZipSize: document.getElementById("download-zip-size"),
+  downloadHtmlSize: document.getElementById("download-html-size"),
+  downloadFolderName: document.getElementById("download-folder-name"),
+  btnDownloadZip: document.getElementById("btn-download-zip"),
+  btnDownloadHtml: document.getElementById("btn-download-html"),
+
   toast: document.getElementById("toast"),
 };
 
@@ -142,6 +166,7 @@ let walletHideTimer = null;
 let walletBumpTimer = null;
 let walletResetTimer = null;
 let iapHideTimer = null;
+let downloadHideTimer = null;
 
 function showToast(message) {
   els.toast.textContent = message;
@@ -799,6 +824,14 @@ function renderHud(item, { animate = true } = {}) {
         <button class="btn-secondary" type="button" data-hud-action="inspiration">
           <span>玩法与档案</span>
         </button>
+        <button class="btn-secondary" type="button" data-hud-action="download" title="下载到本地离线游玩（含源码与说明）">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+          <span>本地下载</span>
+        </button>
       </div>
     `;
   } else {
@@ -1213,6 +1246,23 @@ function renderStageInspector(game) {
       }
       ${shotsHtml}
     </section>
+
+    <section class="inspector-section" data-section="download">
+      <h2 class="inspector-label">本地离线收藏</h2>
+      <div class="inspector-download-card">
+        <p class="inspector-download-desc">
+          想保存在电脑或手机里断网玩？一键打包带走「双击直玩单文件」+ 全部源码、素材与小白使用说明。
+        </p>
+        <button class="btn-secondary inspector-download-btn" type="button" data-inspector-download="true">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="m7 10 5 5 5-5"></path>
+            <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path>
+          </svg>
+          <span>下载本地离线包</span>
+        </button>
+      </div>
+    </section>
   `;
 
   // Bind screenshot lightbox triggers
@@ -1227,6 +1277,13 @@ function renderStageInspector(game) {
       openLightbox(resolvedShots, idx);
     });
   });
+
+  const inspectorDownloadBtn = els.stageInspector.querySelector("[data-inspector-download]");
+  if (inspectorDownloadBtn) {
+    inspectorDownloadBtn.addEventListener("click", () => {
+      openDownloadModal(game);
+    });
+  }
 }
 
 function openGameStage(game, { focusInspiration = false, updateHistory = "push" } = {}) {
@@ -1318,6 +1375,86 @@ function closeGameStage({ updateHistory = "push" } = {}) {
     } else {
       window.history.pushState({}, "", homeUrl);
     }
+  }
+}
+
+/* ==========================================================================
+   Offline Local Download Modal (On-The-Fly Client-Side Packaging)
+   ========================================================================== */
+function setDownloadBusy(busy, message = "") {
+  state.downloadModal.busy = busy;
+  els.btnDownloadZip.disabled = busy;
+  els.btnDownloadHtml.disabled = busy;
+  if (busy && message) {
+    els.downloadProgressText.textContent = message;
+    els.downloadProgress.hidden = false;
+  } else {
+    els.downloadProgress.hidden = true;
+  }
+}
+
+function openDownloadModal(game) {
+  if (!game) return;
+  clearTimeout(downloadHideTimer);
+  state.downloadModal.open = true;
+  state.downloadModal.game = game;
+
+  const summary = getGamePackageSummary(game);
+  els.downloadModalTitle.textContent = `${formatIssue(game.issue)} ${game.title} · 本地下载`;
+  els.downloadMetaFiles.textContent =
+    summary.totalFiles > 0
+      ? `含 ${summary.gameFilesCount} 个游戏文件${
+          summary.sharedCount > 0 ? ` + ${summary.sharedCount} 项共享依赖` : ""
+        }`
+      : "自动收集全部源码与依赖";
+  els.downloadMetaSize.textContent = `源码总计 ${summary.totalSizeLabel} · MIT 开源`;
+  els.downloadZipSize.textContent = summary.estZipLabel;
+  els.downloadHtmlSize.textContent = "1 个 HTML 文件";
+  els.downloadFolderName.textContent = `${summary.names.folderName}/`;
+  setDownloadBusy(false);
+
+  els.downloadModal.hidden = false;
+  requestAnimationFrame(() => {
+    els.downloadModal.classList.add("is-visible");
+  });
+}
+
+function closeDownloadModal() {
+  if (!state.downloadModal.open) return;
+  if (state.downloadModal.busy) return;
+  state.downloadModal.open = false;
+  els.downloadModal.classList.remove("is-visible");
+  clearTimeout(downloadHideTimer);
+  downloadHideTimer = setTimeout(() => {
+    if (!state.downloadModal.open) {
+      els.downloadModal.hidden = true;
+    }
+  }, 240);
+}
+
+async function handleOfflineDownload(mode) {
+  const game = state.downloadModal.game;
+  if (!game || state.downloadModal.busy) return;
+
+  setDownloadBusy(true, mode === "zip" ? "正在准备完整离线包…" : "正在生成单文件离线版…");
+  try {
+    if (mode === "zip") {
+      const info = await downloadGameZip(game, {
+        onProgress: (msg) => setDownloadBusy(true, msg),
+      });
+      setDownloadBusy(false);
+      showToast(`已开始下载 ${info.fileName}（${info.sizeLabel}）`);
+    } else {
+      const info = await downloadGameStandaloneHtml(game, {
+        onProgress: (msg) => setDownloadBusy(true, msg),
+      });
+      setDownloadBusy(false);
+      showToast(`已开始下载 ${info.fileName}（${info.sizeLabel}）`);
+    }
+  } catch (err) {
+    console.error("[EveryDayGame] Offline export failed:", err);
+    setDownloadBusy(false);
+    showToast(`打包失败：${err?.message || "请稍后重试"}`);
   }
 }
 
@@ -1508,6 +1645,18 @@ function bindEvents() {
     confirmPendingIap(e);
   });
 
+  // Offline local download modal controls
+  els.btnDownloadClose.addEventListener("click", closeDownloadModal);
+  els.downloadModal.addEventListener("click", (e) => {
+    if (e.target === els.downloadModal) closeDownloadModal();
+  });
+  els.btnDownloadZip.addEventListener("click", () => {
+    handleOfflineDownload("zip");
+  });
+  els.btnDownloadHtml.addEventListener("click", () => {
+    handleOfflineDownload("html");
+  });
+
   // HUD action & inspiration screenshot delegation
   els.hudContent.addEventListener("click", (e) => {
     const shotBtn = e.target.closest("[data-hud-shot-index]");
@@ -1534,6 +1683,8 @@ function bindEvents() {
       openGameStage(item.game, { focusInspiration: false, updateHistory: "push" });
     } else if (action === "inspiration") {
       openGameStage(item.game, { focusInspiration: true, updateHistory: "push" });
+    } else if (action === "download") {
+      openDownloadModal(item.game);
     }
   });
 
@@ -1567,6 +1718,12 @@ function bindEvents() {
     });
   });
 
+  els.btnStageDownload.addEventListener("click", () => {
+    if (state.currentGame) {
+      openDownloadModal(state.currentGame);
+    }
+  });
+
   els.btnStageInspector.addEventListener("click", () => {
     state.inspectorOpen = !state.inspectorOpen;
     syncInspectorUI();
@@ -1592,6 +1749,14 @@ function bindEvents() {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         stepLightbox(1);
+      }
+      return;
+    }
+
+    if (state.downloadModal.open) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeDownloadModal();
       }
       return;
     }

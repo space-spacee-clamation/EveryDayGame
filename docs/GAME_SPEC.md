@@ -118,9 +118,10 @@ games/
    - Canvas / Three.js 渲染器必须监听 `window.resize`（或 `ResizeObserver`），保证在**正常舞台**和**全屏模式**之间切换时画面不变形、不模糊（建议按 `Math.min(devicePixelRatio, 2)` 适配高分屏）。
 2. **按键滚动防穿透**
    - 如果游戏使用方向键或空格键，请在 `keydown` 里调用 `e.preventDefault()`，防止页面意外滚动。
-3. **纯相对路径 & 零构建**
+3. **纯相对路径 & 零构建（自动支持一键离线下载）**
    - 游戏内引用的图片、音频、JS 模块一律使用相对路径（如 `./assets/bg.png`），**不要使用以 `/` 开头的根路径**，否则部署在 GitHub Pages 子路径（`/EveryDayGame/`）时会 404。
-   - 建议尽量减少外链依赖；若使用 Three.js 等库，可将最小构建文件放进当前游戏的 `./lib/` 目录，或使用稳定的 ESM CDN。
+   - 运行 `npm run sync` 时，脚本会自动扫描 `games/<slug>/` 内的所有文件与引用的主站共享依赖（如 `../../assets/js/edg-sdk.js`、`../../../../assets/vendor/three.module.min.js`）写入 `games/registry.json`；网站「本地下载」功能据此纯前端实时打包出双击可用的离线单文件 HTML、小白使用说明与自包含源码包。
+   - 建议尽量减少外链依赖；若使用 Three.js 等库，可直接复用主站内置的 `assets/vendor/three.module.min.js`，或将最小构建文件放进当前游戏的 `./lib/` 目录。
 4. **离线/零后端**
    - 网站为纯匿名静态站，游戏进度与最高分请使用 `localStorage` 本地保存，键名建议带上游戏 slug 前缀（如 `edg_003_best`）避免互相覆盖。
 

@@ -30,6 +30,9 @@
   })();
 
   function inferSlugFromPath() {
+    if (typeof global.__EDG_GAME_SLUG__ === "string" && global.__EDG_GAME_SLUG__.trim()) {
+      return global.__EDG_GAME_SLUG__.trim().toLowerCase();
+    }
     const fromParam = params.get("slug");
     if (fromParam) return fromParam.trim().toLowerCase();
     const match = global.location.pathname.match(/\/games\/([^/]+)\//i);

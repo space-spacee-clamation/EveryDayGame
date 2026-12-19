@@ -139,6 +139,9 @@ const SHOP_CENTER = SHOP_DIR.clone().multiplyScalar(SHOP_DIST); // (~7.00, 0, ~2
 const SHOP_FRONT_DIR = SHOP_DIR.clone().negate(); // 指向牌桌方向 (-0.9397, 0, -0.3420)
 const SHOP_ROT_Y = Math.atan2(SHOP_FRONT_DIR.x, SHOP_FRONT_DIR.z);
 
+// 动态水平视野锁定参考宽高比（PC 16:10 / 16:9 >= 1.55 时严格保持预设 baseFov 零改动）
+const REF_ASPECT = 1.55;
+
 // 镜头机位预设
 const CAMERA_PRESETS = {
   TITLE_FAR: {
@@ -1204,6 +1207,9 @@ class EyesEntity {
     this.summoned = false;
     this.mood = 'idle';
     this.lookTarget = new THREE.Vector3(0, 0.0, 0.5);
+    this.attentionPlaque = false;
+    this._attentionElapsed = 0;
+    this._attentionBlinkCd = 0;
     this._currentYaw = 0;
     this._currentPitch = -0.18;
 
@@ -1366,6 +1372,16 @@ class EyesEntity {
     this.lookTarget.copy(vec3);
   }
 
+  setAttentionPlaque(active) {
+    const next = Boolean(active);
+    if (this.attentionPlaque === next) return;
+    this.attentionPlaque = next;
+    if (next) {
+      this._attentionElapsed = 0;
+      this._attentionBlinkCd = 0.24;
+    }
+  }
+
   triggerBlink() {
     if (this._blinkPhase <= 0) {
       this._blinkPhase = 0.001;
@@ -1419,7 +1435,32 @@ class EyesEntity {
         break;
     }
 
-    // 2. 自然随机眨眼
+    // 2. 铭牌目光引导韵律（Diegetic Attention Gaze Cue）与自然随机眨眼
+    let attentionFocus = 0;
+    if (this.attentionPlaque) {
+      this._attentionElapsed += dt;
+      // 3.2s 呼吸周期：前 74% 坚定斜瞄右侧铭牌，后 26% 轻瞥回望玩家再果断瞄回铭牌
+      const cycle = (this._attentionElapsed % 3.2) / 3.2;
+      if (cycle < 0.74) {
+        attentionFocus = 1.0;
+      } else {
+        const u = (cycle - 0.74) / 0.26;
+        attentionFocus = 1.0 - 0.72 * Math.sin(u * Math.PI);
+      }
+
+      // 瞳孔微聚、上睑微扬、极轻向右侧铭牌偏头，直观传达“点我旁边这里”
+      pupilScale *= lerp(0.96, 0.88, attentionFocus);
+      upperOpen = Math.min(upperOpen, -0.78) - 0.06 * attentionFocus;
+      headRoll -= 0.065 * attentionFocus;
+
+      this._attentionBlinkCd -= dt;
+      if (this._attentionBlinkCd <= 0 && this.mood !== 'shocked') {
+        this.triggerBlink();
+        this._attentionBlinkCd = randRange(2.9, 3.6);
+        this._blinkTimer = randRange(3.2, 5.6);
+      }
+    }
+
     this._blinkTimer -= dt;
     if (this._blinkTimer <= 0 && this.mood !== 'shocked') {
       this._blinkPhase = 0.001;
@@ -1456,16 +1497,35 @@ class EyesEntity {
       this.eyeLight.intensity = damp(this.eyeLight.intensity, 0.95, 4, dt);
     }
 
-    // 4. 实时视线追踪目标（世界空间 -> 偏航/俯仰）
-    const dx = this.lookTarget.x - this.root.position.x;
-    const dy = this.lookTarget.y - this.root.position.y;
-    const dz = Math.max(0.45, this.lookTarget.z - this.root.position.z);
+    // 4. 实时视线追踪目标（铭牌注目引导优先于普通鼠标/骰子/卡牌追踪）
+    let targetYaw;
+    let targetPitch;
+    let gazeLambda = 10;
 
-    const targetYaw = clamp(Math.atan2(dx, dz), -0.52, 0.52);
-    const targetPitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.34, 0.42);
+    if (this.attentionPlaque) {
+      // 指向眼睛右侧的铭牌局部锚点方向（plaqueAnchorLocal 位于 +X 右侧）
+      const px = this.plaqueAnchorLocal.x;
+      const py = this.plaqueAnchorLocal.y;
+      const pz = Math.max(0.85, this.plaqueAnchorLocal.z + 0.92);
+      const plaqueYaw = clamp(Math.atan2(px, pz), -0.60, 0.60);
+      const plaquePitch = clamp(-Math.atan2(py, Math.hypot(px, pz)), -0.34, 0.42);
 
-    this._currentYaw = damp(this._currentYaw, targetYaw, 10, dt);
-    this._currentPitch = damp(this._currentPitch, targetPitch, 10, dt);
+      const microYaw = Math.sin(elapsed * 2.1) * 0.018;
+      const microPitch = Math.cos(elapsed * 1.65) * 0.014;
+      targetYaw = clamp(lerp(0.14, plaqueYaw, attentionFocus) + microYaw, -0.60, 0.60);
+      targetPitch = clamp(lerp(0.04, plaquePitch, attentionFocus) + microPitch, -0.34, 0.42);
+      gazeLambda = 12.5;
+    } else {
+      const dx = this.lookTarget.x - this.root.position.x;
+      const dy = this.lookTarget.y - this.root.position.y;
+      const dz = Math.max(0.45, this.lookTarget.z - this.root.position.z);
+
+      targetYaw = clamp(Math.atan2(dx, dz), -0.52, 0.52);
+      targetPitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.34, 0.42);
+    }
+
+    this._currentYaw = damp(this._currentYaw, targetYaw, gazeLambda, dt);
+    this._currentPitch = damp(this._currentPitch, targetPitch, gazeLambda, dt);
 
     // 更新虹膜微光（零每帧堆分配）
     this._tmpIrisColor.setHex(irisEmissive);
@@ -1476,7 +1536,7 @@ class EyesEntity {
       const e = this.eyes[i];
       // 微弱立体会聚（斗鸡感微调）
       const conv = -e.side * 0.04;
-      e.eyeball.rotation.y = this._currentYaw + conv;
+      e.eyeball.rotation.y = clamp(this._currentYaw + conv, -0.64, 0.64);
       e.eyeball.rotation.x = this._currentPitch;
 
       const curS = damp(e.pupilGroup.scale.x, pupilScale, 9, dt);
@@ -3341,6 +3401,21 @@ class ShopAlcove {
     return this._pickMeshes;
   }
 
+  /**
+   * 对三层货架可交互商品执行即时射线检测，返回命中的未售出商品记录（未命中返回 null）
+   * @param {THREE.Raycaster} raycaster
+   */
+  raycast(raycaster) {
+    if (!raycaster || this._pickMeshes.length === 0) return null;
+    const hits = raycaster.intersectObjects(this._pickMeshes, false);
+    for (let i = 0; i < hits.length; i++) {
+      const key = hits[i].object.userData.shopEntryKey;
+      const rec = this.getEntryByKey(key);
+      if (rec && !rec.sold) return rec;
+    }
+    return null;
+  }
+
   getEntryByKey(key) {
     return key ? this._entries.get(key) || null : null;
   }
@@ -3998,9 +4073,29 @@ export class CGSceneEngine {
     this.scene.background = new THREE.Color(0x020202);
     this.scene.fog = new THREE.FogExp2(0x020202, 0.068);
 
-    this.camera = new THREE.PerspectiveCamera(this._camFov, this._width / Math.max(1, this._height), 0.1, 45);
+    this.camera = new THREE.PerspectiveCamera(
+      this._computeEffectiveFov(this._camFov),
+      this._width / Math.max(1, this._height),
+      0.1,
+      45
+    );
     this.camera.position.copy(this._camPos);
     this.camera.lookAt(this._camTarget);
+  }
+
+  /**
+   * 动态水平视野守恒（Horizontal-FOV Preservation）：
+   * - aspect >= REF_ASPECT (1.55，即标准 16:10 / 16:9 PC 桌面端) 时严格返回 baseFov，零改动
+   * - aspect < 1.55（窄屏 / 竖屏手机）时按水平视野守恒自动拓宽垂直 FOV，确保牌桌、头骨与三层货架完整入镜
+   */
+  _computeEffectiveFov(baseFov) {
+    const aspect = this._width / Math.max(1, this._height);
+    if (aspect >= REF_ASPECT) return baseFov;
+    const baseRad = THREE.MathUtils.degToRad(baseFov);
+    const ratio = REF_ASPECT / Math.max(aspect, 0.45);
+    const effRad = 2 * Math.atan(Math.tan(baseRad * 0.5) * ratio);
+    const maxFov = aspect < 0.7 ? 85 : 78;
+    return clamp(THREE.MathUtils.radToDeg(effRad), baseFov, maxFov);
   }
 
   _buildHeroTable() {
@@ -4342,10 +4437,11 @@ export class CGSceneEngine {
   // --------------------------------------------------------------------------
 
   _bindEvents() {
+    this.canvas.style.touchAction = 'none';
     this._onResize = () => this.resize();
     this._onPointerMove = (e) => this._handlePointerMove(e);
     this._onPointerDown = (e) => this._handlePointerDown(e);
-    this._onPointerLeave = () => this._handlePointerLeave();
+    this._onPointerLeave = (e) => this._handlePointerLeave(e);
 
     window.addEventListener('resize', this._onResize);
     this.canvas.addEventListener('pointermove', this._onPointerMove);
@@ -4386,6 +4482,7 @@ export class CGSceneEngine {
     this.renderer.setPixelRatio(this._pixelRatio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    this.camera.fov = this._computeEffectiveFov(this._camFov);
     this.camera.updateProjectionMatrix();
 
     if (this.dustMat) {
@@ -4428,6 +4525,7 @@ export class CGSceneEngine {
       this._resizeObserver = null;
     }
     this.canvas.style.cursor = '';
+    this.canvas.style.touchAction = '';
 
     this._shopInteractive = false;
     this._hoveredShopKey = null;
@@ -4627,8 +4725,9 @@ export class CGSceneEngine {
     if (Math.abs(shakeRoll) > 1e-5) {
       this.camera.rotateZ(shakeRoll);
     }
-    if (Math.abs(this.camera.fov - this._camFov) > 0.01) {
-      this.camera.fov = this._camFov;
+    const effFov = this._computeEffectiveFov(this._camFov);
+    if (Math.abs(this.camera.fov - effFov) > 0.01) {
+      this.camera.fov = effFov;
       this.camera.updateProjectionMatrix();
     }
   }
@@ -4758,6 +4857,7 @@ export class CGSceneEngine {
   hideEyes() {
     const token = ++this._eyesOpToken;
     this.eyes.summoned = false;
+    this.eyes.setAttentionPlaque(false);
     const fromPos = this.eyes.root.position.clone();
     const toPos = this.eyes.hiddenPos.clone();
 
@@ -4779,6 +4879,15 @@ export class CGSceneEngine {
 
   setEyesMood(mood) {
     this.eyes.setMood(mood);
+  }
+
+  /**
+   * 开启/关闭对面 👀 眼球向右侧交互铭牌斜瞄引导（Diegetic Attention Gaze Cue）
+   * @param {boolean} active
+   */
+  setEyesAttentionPlaque(active) {
+    if (this._disposed || !this.eyes) return;
+    this.eyes.setAttentionPlaque(Boolean(active));
   }
 
   getEyesAnchorScreenPos() {
@@ -6260,6 +6369,21 @@ export class CGSceneEngine {
   }
 
   /**
+   * 清除桌面塔罗牌悬停抬起焦点（供外层关闭触屏固定说明卡时复位 3D 卡牌）
+   */
+  clearCardInspectFocus() {
+    if (this._disposed) return;
+    if (this._hoveredCardOrigIndex !== -1) {
+      const prev = this._draftCards[this._hoveredCardOrigIndex];
+      this._hoveredCardOrigIndex = -1;
+      if (prev && !prev.animating && !prev.peeking) {
+        const st = prev.picked && this._cardMode === 'pick' ? 'selected' : 'idle';
+        this._applyCardTextures(prev, st);
+      }
+    }
+  }
+
+  /**
    * 物理可肉眼追踪洗牌：
    * 1) 从右向左依次收拢叠齐 -> 2) 整体翻转 180° 背面朝上 -> 3) 重新平摊开 ->
    * 4) 3D 弧线两两交换洗牌（含前后错层避穿模与可选 1~2 次半途折返假动作）
@@ -6778,6 +6902,17 @@ export class CGSceneEngine {
   }
 
   /**
+   * 清除 3D 商店货架商品悬停前探发光焦点（供外层关闭触屏固定说明卡时复位 3D 货架商品）
+   */
+  clearShopFocus() {
+    if (this._disposed) return;
+    this._hoveredShopKey = null;
+    if (this.shop) {
+      this.shop.setHoveredKey(null);
+    }
+  }
+
+  /**
    * 播放 3D 商品购买特效（向前微跃、古金光闪、金砂飞散并收起）
    */
   playShopPurchaseFX(kind, index = 0) {
@@ -6837,7 +6972,7 @@ export class CGSceneEngine {
     };
   }
 
-  _buildShopCallbackPayload(rec) {
+  _buildShopCallbackPayload(rec, pointerType = 'mouse') {
     const worldPos = this.shop.getEntryWorldAnchor(rec, _tmpV1);
     worldPos.project(this.camera);
     const rect = this.canvas.getBoundingClientRect();
@@ -6853,6 +6988,7 @@ export class CGSceneEngine {
       data: rec.data,
       price: rec.price,
       sold: Boolean(rec.sold),
+      pointerType: pointerType || 'mouse',
       screenPos,
     };
     return { entry, screenPos };
@@ -6861,23 +6997,18 @@ export class CGSceneEngine {
   _handlePointerMove(e) {
     if (this._disposed) return;
     this._updatePointerFromEvent(e);
+    // 触屏交互由 _handlePointerDown 即时射线拾取驱动，避免触屏微抖动触发鼠标悬停/离开态冲突
+    if (e.pointerType === 'touch') return;
 
     let anyInteractiveHover = false;
 
     // 0. 3D 商店货架实体射线拾取（开启商店交互时优先响应）
     let hitShopKey = null;
     if (this._shopInteractive && this.shop) {
-      const targets = this.shop.getPickTargets();
-      if (targets.length > 0) {
-        const hits = this._raycaster.intersectObjects(targets, false);
-        if (hits.length > 0) {
-          const key = hits[0].object.userData.shopEntryKey;
-          const rec = this.shop.getEntryByKey(key);
-          if (rec && !rec.sold) {
-            hitShopKey = key;
-            anyInteractiveHover = true;
-          }
-        }
+      const hitRec = this.shop.raycast(this._raycaster);
+      if (hitRec) {
+        hitShopKey = hitRec.key;
+        anyInteractiveHover = true;
       }
     }
 
@@ -6972,27 +7103,79 @@ export class CGSceneEngine {
   }
 
   _handlePointerDown(e) {
-    if (this._disposed || e.button !== 0) return;
+    if (this._disposed) return;
+    const pointerType = e.pointerType || 'mouse';
+    if (pointerType === 'mouse' && e.button !== 0) return;
+    if (pointerType === 'touch' && e.isPrimary === false) return;
+    const isTouch = pointerType === 'touch';
+
+    // 入口统一依据 clientX/clientY 即时刷新 NDC 与射线（触屏绝不依赖前置 pointermove）
     this._updatePointerFromEvent(e);
 
     // 0. 3D 商店货架实体点击
     if (this._shopInteractive && this.shop) {
-      const targets = this.shop.getPickTargets();
-      if (targets.length > 0) {
-        const hits = this._raycaster.intersectObjects(targets, false);
-        if (hits.length > 0) {
-          const key = hits[0].object.userData.shopEntryKey;
-          const rec = this.shop.getEntryByKey(key);
-          if (rec && !rec.sold) {
-            const { entry } = this._buildShopCallbackPayload(rec);
-            this._emit('onShopClick', entry);
-          }
-          return;
+      const hitRec = this.shop.raycast(this._raycaster);
+      if (hitRec) {
+        if (isTouch) {
+          this._hoveredShopKey = hitRec.key;
+          this.shop.setHoveredKey(hitRec.key);
         }
+        const { entry } = this._buildShopCallbackPayload(hitRec, pointerType);
+        this._emit('onShopClick', entry);
+        return;
+      }
+      if (isTouch) {
+        if (this._hoveredShopKey !== null) {
+          this._hoveredShopKey = null;
+          this.shop.setHoveredKey(null);
+        }
+        this._emit('onShopLeave');
+        return;
       }
     }
 
-    // 1. 塔罗牌点击
+    // 1a. 阶段一塔罗看牌模式（仅触屏点击触发固定悬停高亮与 onCardInspectTap；鼠标悬停保持零改动）
+    if (this._cardMode === 'inspect' && isTouch) {
+      const cardMeshes = [];
+      for (let i = 0; i < this._draftCards.length; i++) {
+        const entry = this._draftCards[i];
+        if (!entry.animating && !entry.peeking) cardMeshes.push(entry.mesh);
+      }
+      let hitEntry = null;
+      if (cardMeshes.length > 0) {
+        const hits = this._raycaster.intersectObjects(cardMeshes, false);
+        if (hits.length > 0) {
+          const origIdx = hits[0].object.userData.cardOrigIndex;
+          const candidate = this._draftCards[origIdx];
+          if (candidate && candidate.faceUp) {
+            hitEntry = candidate;
+          }
+        }
+      }
+      if (hitEntry) {
+        if (this._hoveredCardOrigIndex !== -1 && this._hoveredCardOrigIndex !== hitEntry.origIndex) {
+          const prev = this._draftCards[this._hoveredCardOrigIndex];
+          if (prev && !prev.animating && !prev.peeking) {
+            this._applyCardTextures(prev, 'idle');
+          }
+        }
+        this._hoveredCardOrigIndex = hitEntry.origIndex;
+        this._applyCardTextures(hitEntry, 'hover');
+        this._emit('onCardInspectTap', hitEntry.card, this._projectCardScreenPos(hitEntry));
+      } else {
+        if (this._hoveredCardOrigIndex !== -1) {
+          const prev = this._draftCards[this._hoveredCardOrigIndex];
+          this._hoveredCardOrigIndex = -1;
+          if (prev && !prev.animating && !prev.peeking) {
+            this._applyCardTextures(prev, 'idle');
+          }
+        }
+        this._emit('onCardLeave');
+      }
+      return;
+    }
+
+    // 1b. 塔罗牌选牌 / 窥视点击
     if (this._cardMode === 'pick' || this._cardMode === 'peek') {
       const cardMeshes = [];
       for (let i = 0; i < this._draftCards.length; i++) {
@@ -7007,7 +7190,7 @@ export class CGSceneEngine {
           if (entry) {
             if (this._cardMode === 'pick') {
               entry.picked = !entry.picked;
-              this._applyCardTextures(entry, entry.picked ? 'selected' : 'hover');
+              this._applyCardTextures(entry, entry.picked ? 'selected' : isTouch ? 'idle' : 'hover');
               this._emit('onCardSlide');
               const pickedIndices = this._draftCards
                 .filter((c) => c.picked)
@@ -7053,8 +7236,17 @@ export class CGSceneEngine {
     }
   }
 
-  _handlePointerLeave() {
+  _handlePointerLeave(e) {
     if (this._disposed) return;
+    // 触屏抬指时浏览器会自动触发 pointerleave：保留触屏锁定的卡牌/商店 3D 高亮焦点，由点击空白处或 clear*Focus 复位
+    if (e && e.pointerType === 'touch') {
+      if (this._hoveredDieIndex !== -1) {
+        this._hoveredDieIndex = -1;
+        this._emit('onDiceHover', -1, 0);
+      }
+      this.skull.hovered = false;
+      return;
+    }
     if (this._hoveredShopKey !== null) {
       this._hoveredShopKey = null;
       if (this.shop) this.shop.setHoveredKey(null);
