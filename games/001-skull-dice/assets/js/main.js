@@ -6,6 +6,8 @@
 
 import {
   PATTERNS,
+  SPECIAL_DICE,
+  roundReward,
   CARDS,
   ITEMS,
   NARRATIVE,
@@ -21,6 +23,7 @@ import {
 import { CGSceneEngine } from './cg-engine.js';
 import { audio } from './audio.js';
 import { GameUI } from './ui.js';
+import { PoolEditor } from './pool-editor.js';
 
 // ============================================================================
 // Utilities
@@ -50,6 +53,17 @@ class SkullDiceGame {
     this.canvas = document.getElementById('webgl-stage');
     this.ui = new GameUI(document.getElementById('ui-root'));
 
+    this.pool = new PoolEditor();
+    this.ui.onOpenPool = () => {
+      this.ui.hideCardTooltip();
+      const dialog = this.pool.open(() => this.ui.setPoolName(this.pool.name));
+      this.cg.paused = true;
+      dialog.addEventListener('close', () => {
+        this.cg.paused = false;
+        if (document.activeElement?.matches('[data-util="pool"]')) document.activeElement.blur();
+      }, { once: true });
+    };
+    this.ui.setPoolName(this.pool.name);
     this.speedMult = 1;
     this.runToken = 0; // Incremented on restart to safely abort stale async sequences
     this.phase = 'title'; // 'title' | 'intro' | 'draft_inspect' | 'draft_shuffle' | 'draft_pick' | 'opponent_dice' | 'player_dice' | 'scoring' | 'shop' | 'gameover'
@@ -82,6 +96,7 @@ class SkullDiceGame {
 
     // Player Dice State
     this.currentDiceValues = [];
+    this.specialDice = [];
     this.selectedDiceIndices = [];
     this.diceInputLocked = true;
     this._playerHandResolve = null;
@@ -175,6 +190,7 @@ class SkullDiceGame {
 
   _bindHostAndGlobalEvents() {
     window.addEventListener('keydown', (e) => {
+      if (e.target instanceof Element && e.target.closest('[data-util="pool"]')) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         e.preventDefault();
       }
@@ -256,7 +272,7 @@ class SkullDiceGame {
 
       const onKeyDown = (e) => {
         if (done) return;
-        if (this.ui.rulesModalEl) return;
+        if (this.ui.rulesModalEl || (e.target instanceof Element && e.target.closest('[data-util="pool"]'))) return;
         if (e.code === 'Space' || e.code === 'Enter') {
           e.preventDefault();
           audio.unlock();
@@ -428,6 +444,7 @@ class SkullDiceGame {
       targetScore: this.opponentScore,
       handsLeft: this.handsLeft,
       rerollsLeft: this.rerollsLeft,
+      reward: roundReward(this.playerScore, this.opponentScore, this.roundConfig?.winRewardGold ?? 0),
       hudVisible: this.phase !== 'title',
     });
 
@@ -465,6 +482,7 @@ class SkullDiceGame {
     if (this.isStale(token)) return;
 
     this.roundConfig = getRoundConfig(this.ante, this.round);
+    this.specialDice = [];
     const mods = getPlayerRoundModifiers(this.playerCards);
 
     this.totalHandsThisRound = this.roundConfig.playerHands + mods.extraHands;
@@ -523,7 +541,7 @@ class SkullDiceGame {
   async _runDraftPhase(token) {
     this.phase = 'draft_inspect';
     this.pickedDraftIndices = [];
-    this.draftPool = createDraftPool(this.roundConfig);
+    this.draftPool = createDraftPool(this.roundConfig, Math.random, this.pool.ids);
     this._syncAllHud();
 
     await this.cg.transitionCamera('TABLE_DRAFT', 780);
@@ -853,7 +871,7 @@ class SkullDiceGame {
     this._syncAllHud();
 
     const introPrompt = this.roundConfig.isTutorialRound
-      ? '轮到你了：左键点选骰子即可锁定或组型；点右侧头骨重投未选骰子，点「确认结算」计分。'
+      ? '点骰锁定，点右上头骨重掷。打完三手，分数翻倍，赏筹也翻倍。'
       : pickLine(NARRATIVE.playerTurnStart);
     this.speak(introPrompt, { mood: 'curious' });
 
@@ -870,7 +888,8 @@ class SkullDiceGame {
       if (this.isStale(token)) return;
 
       this.currentDiceValues = await this.cg.rollDice({
-        count: this.roundConfig.playerDiceCount,
+        count: this.roundConfig.playerDiceCount + this.specialDice.length,
+        specialColors: this.specialDice.map(id => SPECIAL_DICE[id].color),
         owner: 'player',
         speedMult: this.speedMult,
       });
@@ -883,21 +902,11 @@ class SkullDiceGame {
       this._syncAllHud();
       this._refreshDiceActionBar();
 
-      // Wait until the player confirms scoring this hand (or early win via force_reroll)
-      const handAction = await new Promise((resolve) => {
+      // 即使已经领先也打完本轮，让最后一手效果照常触发。
+      await new Promise((resolve) => {
         this._playerHandResolve = resolve;
       });
       if (this.isStale(token)) return;
-      if (handAction === 'early_win') {
-        this.diceInputLocked = true;
-        this._cancelArmedItem(false);
-        this.cg.setDiceInteractive(false);
-        this.cg.setSkullInteractive(false);
-        this.ui.hideDiceActionBar();
-        this.ui.hideNudgeControls();
-        this.cg.clearDice();
-        break;
-      }
 
       // Execute scoring sequence
       this.diceInputLocked = true;
@@ -921,6 +930,7 @@ class SkullDiceGame {
       const result = scoreHand({
         selectedValues,
         allValues: this.currentDiceValues,
+        selectedDieTypes: scoredIndices.map(index => this._dieType(index)),
         cards: this.playerCards,
         handIndex: this.handIndex,
         totalHands: this.totalHandsThisRound,
@@ -943,8 +953,11 @@ class SkullDiceGame {
       this.handIndex += 1;
       this._syncAllHud();
 
-      // Narrative & Eyes reaction to big hits
-      if (result.pattern.isZhuangyuan || result.intensityTier >= 5) {
+      // 领先后显示下一档目标，最后一手仍然完整播放。
+      if (this.handsLeft && this.playerScore > this.opponentScore) {
+        const next = Math.floor(this.playerScore / this.opponentScore) + 1;
+        this.speak(`还剩 ${this.handsLeft} 手，再得 ${next * this.opponentScore - this.playerScore} 分，赏筹升至 ${next} 倍。`, { mood: 'shocked' });
+      } else if (result.pattern.isZhuangyuan || result.intensityTier >= 5) {
         await this.speak(pickLine(NARRATIVE.playerScoreZhuangyuan), { mood: 'shocked' });
       } else if (result.intensityTier >= 3) {
         await this.speak(pickLine(NARRATIVE.playerScoreHigh), { mood: 'angry' });
@@ -958,14 +971,13 @@ class SkullDiceGame {
 
       this.cg.clearDice();
       this.ui.showScoringBanner({ visible: false });
-
-      // Early victory check: beating opponent score clears the round immediately!
-      if (this.playerScore > this.opponentScore) {
-        break;
-      }
     }
 
     this.cg.hideSkull();
+  }
+
+  _dieType(index) {
+    return this.specialDice[index - this.roundConfig.playerDiceCount];
   }
 
   _handleDiceToggle(index, selected) {
@@ -1044,10 +1056,22 @@ class SkullDiceGame {
 
     const selectedValues = this.selectedDiceIndices.map((idx) => this.currentDiceValues[idx]);
     const pattern = selectedValues.length > 0 ? evaluateSelection(selectedValues) : null;
+    let extraChips = 0;
+    let extraMult = 0;
+    for (const i of this.selectedDiceIndices) {
+      const die = SPECIAL_DICE[this._dieType(i)];
+      if (!die) continue;
+      extraChips += (die.chipsPerPip ?? 0) * this.currentDiceValues[i];
+      extraMult += die.mult ?? 0;
+    }
+    const specialHints = [];
+    if (extraChips) specialHints.push(`金骰 +${extraChips} 分`);
+    if (extraMult) specialHints.push(`冰骰 +${extraMult} 倍率`);
 
     this.ui.showDiceActionBar({
       pattern,
       selectedCount: this.selectedDiceIndices.length,
+      specialHints,
       canScore: this.selectedDiceIndices.length > 0,
       canReroll:
         this.rerollsLeft > 0 &&
@@ -1109,6 +1133,7 @@ class SkullDiceGame {
       if (this.isStale(token)) return;
       const step = steps[i];
 
+      if (step.sourceType === 'die') this.cg.pulseDie(scoredIndices[step.dieIndex], 1.35);
       this.ui.animateScoreStep(step);
 
       if (step.sourceType === 'pattern') {
@@ -1166,7 +1191,8 @@ class SkullDiceGame {
   // --------------------------------------------------------------------------
 
   async _handleUseItem(item, index) {
-    if (!item || this.itemBusy) return;
+    if (!item || this.playerItems[index] !== item || this.itemBusy || !item.usablePhases.includes(this.phase)) return;
+    if (this.phase === 'player_dice' && this.diceInputLocked) return;
 
     // Clicking the already-armed item toggles it off
     if (this.armedItemIndex === index) {
@@ -1174,7 +1200,7 @@ class SkullDiceGame {
       return;
     }
 
-    this._cancelArmedItem(false);
+    if (this.armedItemIndex !== null) this._cancelArmedItem(true);
     audio.playClick();
 
     // 1. Peep Mirror (draft_pick)
@@ -1215,33 +1241,8 @@ class SkullDiceGame {
       return;
     }
 
-    // 4. Loaded Six (player_dice — instant!)
-    if (item.id === 'loaded_six' && this.phase === 'player_dice' && !this.diceInputLocked) {
-      this.itemBusy = true;
-      this.playerItems.splice(index, 1);
-      this.diceInputLocked = true;
-      this.cg.setDiceInteractive(false);
-      this.cg.setSkullInteractive(false);
-      this.ui.hideDiceActionBar();
-
-      audio.playItemUse();
-      audio.playScoreBoom(4);
-      this.cg.addScreenShake(0.55);
-      this.cg.pulseTableLight(0xf3c867, 1.0);
-      this.ui.triggerFlash('#f3c867', 0.4);
-      this.speak(NARRATIVE.itemUse.loaded_six, { mood: 'shocked' });
-
-      await this.cg.setAllDiceValue(6);
-      this.currentDiceValues = this.currentDiceValues.map(() => 6);
-      this.selectedDiceIndices = this.currentDiceValues.map((_, i) => i);
-      this.cg.setDiceSelection(this.selectedDiceIndices, 'player');
-
-      this.diceInputLocked = false;
-      this.itemBusy = false;
-      this.cg.setDiceInteractive(true);
-      this.cg.setSkullInteractive(this.rerollsLeft > 0);
-      this._syncAllHud();
-      this._refreshDiceActionBar();
+    if (item.id === 'red_ink' || item.id === 'reverse_seal' || item.id === 'loaded_six' || SPECIAL_DICE[item.id]) {
+      await this._useDiceRelic(item, index);
       return;
     }
 
@@ -1262,6 +1263,7 @@ class SkullDiceGame {
     // 6. Force Reroll Opponent (player_dice — instant!)
     if (item.id === 'force_reroll' && this.phase === 'player_dice' && !this.diceInputLocked) {
       this.itemBusy = true;
+      this.cg.setDiceInteractive(false);
       this.playerItems.splice(index, 1);
       const oldScore = this.opponentScore;
 
@@ -1314,15 +1316,72 @@ class SkullDiceGame {
       );
 
       this.itemBusy = false;
+      this.cg.setDiceInteractive(true);
       this._syncAllHud();
-
-      // If opponent's new score is now below player's already accumulated score, immediate victory!
-      if (this.playerScore > this.opponentScore && this._playerHandResolve) {
-        const res = this._playerHandResolve;
-        this._playerHandResolve = null;
-        if (res) res('early_win');
-      }
+      this._refreshDiceActionBar();
     }
+  }
+
+  async _useDiceRelic(item, index) {
+    const selected = this.selectedDiceIndices;
+    const isInk = item.id === 'red_ink';
+    const special = SPECIAL_DICE[item.id];
+    if (isInk && (selected.length !== 1 || this.currentDiceValues[selected[0]] === 4)) {
+      this.ui.spawnFloatingPopup('先选一颗非红四的骰子', 'neutral');
+      return;
+    }
+    if (item.id === 'reverse_seal' && !selected.length) {
+      this.ui.spawnFloatingPopup('先选中要翻面的骰子', 'neutral');
+      return;
+    }
+    if (special && this.currentDiceValues.length >= 9) {
+      this.ui.spawnFloatingPopup('桌上最多容纳九颗骰子', 'neutral');
+      return;
+    }
+
+    this.itemBusy = true;
+    this.diceInputLocked = true;
+    this.playerItems.splice(index, 1);
+    this.cg.setDiceInteractive(false);
+    this.cg.setSkullInteractive(false);
+    this.ui.hideDiceActionBar();
+    this._syncAllHud();
+    audio.playItemUse();
+    const token = this.runToken;
+
+    if (special) {
+      this.cg.pulseTableLight(special.color, 0.9);
+      this.speak(`${special.name}入盅。本轮选它出分，${special.effect}。`, { mood: 'shocked' });
+      const newIndex = this.currentDiceValues.length;
+      this.specialDice.push(item.id);
+      this.currentDiceValues = await this.cg.addSpecialDie(special.color, this.speedMult);
+      selected.push(newIndex);
+      this.cg.pulseDie(newIndex, 1.3);
+    } else if (item.id === 'loaded_six') {
+      audio.playScoreBoom(4);
+      this.cg.addScreenShake(0.55);
+      this.cg.pulseTableLight(0xf3c867, 1.0);
+      this.ui.triggerFlash('#f3c867', 0.4);
+      this.speak(NARRATIVE.itemUse.loaded_six, { mood: 'shocked' });
+      await this.cg.setAllDiceValue(6);
+      this.currentDiceValues.fill(6);
+      this.selectedDiceIndices = this.currentDiceValues.map((_, i) => i);
+    } else {
+      this.cg.pulseTableLight(isInk ? 0xd93832 : 0xb799ff, 0.65);
+      await Promise.all(selected.map(async i => {
+        const face = isInk ? 4 : 7 - this.currentDiceValues[i];
+        await this.cg.setDieFaceValue(i, face);
+        this.currentDiceValues[i] = face;
+      }));
+    }
+    if (this.isStale(token)) return;
+    this.cg.setDiceSelection(this.selectedDiceIndices, 'player');
+    this.diceInputLocked = false;
+    this.itemBusy = false;
+    this.cg.setDiceInteractive(true);
+    this.cg.setSkullInteractive(this.rerollsLeft > 0);
+    this._syncAllHud();
+    this._refreshDiceActionBar();
   }
 
   _openNudgeBarForDie(dieIdx) {
@@ -1333,6 +1392,7 @@ class SkullDiceGame {
       onDelta: async (delta) => {
         if (this.itemBusy || this.nudgeTargetIndex === null) return;
         this.itemBusy = true;
+        this.cg.setDiceInteractive(false);
         const targetIdx = this.nudgeTargetIndex;
         const nextVal = ((this.currentDiceValues[targetIdx] - 1 + delta + 6) % 6) + 1;
 
@@ -1346,6 +1406,7 @@ class SkullDiceGame {
         await this.cg.setDieFaceValue(targetIdx, nextVal);
         this.currentDiceValues[targetIdx] = nextVal;
         this.cg.pulseDie(targetIdx, 1.1);
+        this.cg.setDiceInteractive(true);
         this.itemBusy = false;
 
         this._syncAllHud();
@@ -1398,8 +1459,8 @@ class SkullDiceGame {
     if (wasPeek && this.phase === 'draft_pick') {
       this.cg.setCardInteractionMode('pick');
     }
+    this.ui.hideNudgeControls();
     if (restoreUI) {
-      this.ui.hideNudgeControls();
       this._syncAllHud();
       if (this.phase === 'player_dice' && !this.diceInputLocked) {
         this._refreshDiceActionBar();
@@ -1414,19 +1475,22 @@ class SkullDiceGame {
   async _resolveRoundOutcome(token) {
     if (this.isStale(token)) return;
 
-    const won = this.playerScore > this.opponentScore;
+    const baseGold = this.roundConfig.winRewardGold;
+    const { won, multiplier, bonusGold, rewardGold } = roundReward(this.playerScore, this.opponentScore, baseGold);
     const isCycleComplete = this.round >= 3;
 
     if (won) {
       this.totalWins += 1;
-      const rewardGold = this.roundConfig.winRewardGold;
       this.gold += rewardGold;
       this._syncAllHud();
 
       audio.playScoreBoom(4);
       audio.playCoin();
       this.cg.pulseTableLight(0xf3c867, 0.85);
-      await this.speak(pickLine(NARRATIVE.roundWin), { mood: 'angry' });
+      const line = bonusGold > 0
+        ? `打到它的 ${multiplier} 倍！多赏 ${bonusGold} 枚，合计 ${rewardGold} 枚筹码入袋。`
+        : pickLine(NARRATIVE.roundWin);
+      await this.speak(line, { mood: 'angry' });
       if (this.isStale(token)) return;
 
       await new Promise((resolve) => {
@@ -1435,6 +1499,9 @@ class SkullDiceGame {
           playerScore: this.playerScore,
           opponentScore: this.opponentScore,
           rewardGold,
+          baseGold,
+          bonusGold,
+          multiplier,
           isCycleComplete,
           ante: this.ante,
           onContinue: resolve,
@@ -1505,7 +1572,7 @@ class SkullDiceGame {
     this.ui.clearSubtitle();
     this.ui.hideCardTooltip();
 
-    this.shopStock = generateShopStock(this.ante, this.playerCards, this.playerItems);
+    this.shopStock = generateShopStock(this.ante, this.playerCards, this.playerItems, Math.random, this.pool.ids);
     this.cg.populateShopGoods(this.shopStock, {
       gold: this.gold,
       itemSlotsFull: this.playerItems.length >= 3,
@@ -1561,11 +1628,13 @@ class SkullDiceGame {
     this.ui.showShopChrome({
       gold: this.gold,
       greeting: isTouchDevice()
-        ? '轻点 3D 货架商品查看详情 · 确认后购入或启炉焚牌'
-        : '悬停 3D 货架物品细览 · 点击直接购入或启炉焚牌',
+        ? '轻点查看详情 · 确认后购入或焚牌'
+        : '悬停查看详情 · 点击购入或焚牌',
       burnActive: this.burnCardMode,
       burnPrice: this.shopStock.burn?.price ?? 5,
       onCancelBurn: () => this._setShopBurnMode(false),
+      rerollPrice: this.shopStock.rerollPrice,
+      onRestock: () => this._restockShop(),
       onLeave: () => {
         if (this.shopBusy) return;
         audio.playClick();
@@ -1574,6 +1643,25 @@ class SkullDiceGame {
         if (res) res();
       },
     });
+  }
+
+  _restockShop() {
+    if (this.phase !== 'shop' || this.shopBusy || this.burnCardMode || !this.shopStock) return;
+    const { rerollPrice, burn } = this.shopStock;
+    if (this.gold < rerollPrice) return;
+    this.ui.hideCardTooltip();
+    this.cg.clearShopFocus();
+    this._touchShopFocusedKey = null;
+    this.gold -= rerollPrice;
+    this.shopStock = generateShopStock(this.ante, this.playerCards, this.playerItems, Math.random, this.pool.ids);
+    // 换货只影响前两层，不能刷新本轮的焚牌次数。
+    this.shopStock.burn.usedCount = burn.usedCount;
+    this.cg.populateShopGoods(this.shopStock, {
+      gold: this.gold,
+      itemSlotsFull: this.playerItems.length >= 3,
+    });
+    audio.playCardShuffle();
+    this._refreshShopChrome();
   }
 
   _setShopBurnMode(active) {

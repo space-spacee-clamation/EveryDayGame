@@ -10,8 +10,8 @@
  * - scoreHand({ selectedValues, allValues, cards, handIndex, totalHands, rerollsUsed, isOpponent, handRerollsUsed? })
  * - planOpponentTurn({ diceValues, cards, canReroll, ante, round, handIndex })
  * - getRoundConfig(ante, round)
- * - createDraftPool(config, rng?)
- * - generateShopStock(ante, playerCards, playerItems, rng?)
+ * - createDraftPool(config, rng?, poolIds?)
+ * - generateShopStock(ante, playerCards, playerItems, rng?, poolIds?)
  * - getCardById(id), getItemById(id)
  */
 
@@ -310,7 +310,7 @@ const HIGH_HAND_IDS = new Set([
 const BONE_PRISM_IDS = new Set(['sanlian', 'sijin', 'wuzidengke', 'heiliubo']);
 
 // ============================================================================
-// 二、塔罗牌池（CARDS：10 张 Buff + 8 张 Debuff）
+// 二、塔罗牌池。组牌积分按稀有度分档，独立于商店售价与对局分数。
 // 每张牌的 motif 严格与约定的美术图腾标识一致。
 // pipelinePhase 控制双乘区触发顺序：
 //   1 = 牌型基础分乘区修正（rust_chip）
@@ -322,9 +322,11 @@ const BONE_PRISM_IDS = new Set(['sanlian', 'sijin', 'wuzidengke', 'heiliubo']);
 //   7 = 最终倍率减算（ash_curse）
 // ============================================================================
 
+const POOL_COST = { common: 1, uncommon: 2, rare: 3 };
+
 export const CARDS = Object.freeze([
-  // --- Buff 10 张 ---
-  Object.freeze({
+  // --- 增益 ---
+  {
     id: 'blood_eye',
     motif: 'blood_eye',
     name: '赤瞳之眷',
@@ -335,8 +337,8 @@ export const CARDS = Object.freeze([
     shortTag: '每颗红4 +18分',
     description: '选中骰中每含 1 颗 4 点，基础分 +18。',
     flavor: '它偏爱那抹最刺眼的朱红。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'skeleton_lift',
     motif: 'skeleton_lift',
     name: '骨手托运',
@@ -347,8 +349,8 @@ export const CARDS = Object.freeze([
     shortTag: '+1~2倍率',
     description: '基础倍率 +1；若本手为「四进 / 三红 / 对堂」或更高，再 +1 倍率。',
     flavor: '桌底伸出的指骨，托起了摇摇欲坠的筹码。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'twin_dice',
     motif: 'twin_dice',
     name: '双生契约',
@@ -359,8 +361,8 @@ export const CARDS = Object.freeze([
     shortTag: '含1点 ×1.5倍',
     description: '若本手包含 1 点，总倍率 ×1.5。',
     flavor: '一为始，亦为孪生之约。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'crimson_crown',
     motif: 'crimson_crown',
     name: '状元加冕',
@@ -371,8 +373,8 @@ export const CARDS = Object.freeze([
     shortTag: '状元 ×2.5倍',
     description: '打出「状元」级牌型时，总倍率 ×2.5。',
     flavor: '戴上王冠的人，须接得住满桌艳羡与杀意。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'hourglass',
     motif: 'hourglass',
     name: '逆时沙漏',
@@ -383,8 +385,8 @@ export const CARDS = Object.freeze([
     shortTag: '+1重投 / 未重投+20分',
     description: '每回合额外 +1 次重投机会；若本手未重投即结算，额外 +20 分。',
     flavor: '留着不用的时间，才最昂贵。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'scales',
     motif: 'scales',
     name: '贪婪天平',
@@ -395,8 +397,8 @@ export const CARDS = Object.freeze([
     shortTag: '未选骰每颗 +10分',
     description: '本手未打出的剩余桌面骰子每有 1 颗，+10 分。',
     flavor: '懂得割舍的赌徒，天平自会向他倾斜。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'six_star',
     motif: 'six_star',
     name: '六道星阵',
@@ -407,8 +409,8 @@ export const CARDS = Object.freeze([
     shortTag: '每颗6点 +14分',
     description: '若本手包含 6 点，每颗 6 点 +14 分。',
     flavor: '六点成阵，凡骨亦可压红四。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'bone_prism',
     motif: 'bone_prism',
     name: '骨棱增幅',
@@ -419,8 +421,8 @@ export const CARDS = Object.freeze([
     shortTag: '同点牌型 +2倍',
     description: '打出「三连 / 四进 / 五子登科 / 黑六勃」时，倍率 +2。',
     flavor: '棱面折射微光，将整齐的骨纹成倍放大。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'lucky_skull',
     motif: 'lucky_skull',
     name: '冥骨佑护',
@@ -431,8 +433,8 @@ export const CARDS = Object.freeze([
     shortTag: '每满15点 +25分',
     description: '本手点数总和每达到 15 点，+25 分。',
     flavor: '沉甸甸的骨头，总能压住飘忽的运气。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'last_flame',
     motif: 'last_flame',
     name: '余烬孤注',
@@ -443,10 +445,53 @@ export const CARDS = Object.freeze([
     shortTag: '最后一手 ×2倍',
     description: '本回合最后一手出分时，总倍率 ×2。',
     flavor: '烛火熄灭前的那一瞬，烧得最烈。',
-  }),
+  },
 
-  // --- Debuff 8 张（留给对面同样生效）---
-  Object.freeze({
+  {
+    id: 'bone_pairs', motif: 'bone_pairs', name: '并蒂骨莲',
+    kind: 'buff', rarity: 'common', price: 7, pipelinePhase: 2,
+    shortTag: '每对同点 +16分',
+    description: '每凑成一对同点骰，基础分 +16。四颗同点算两对。',
+    flavor: '一朵开在桌上，一朵开在泉下。',
+  },
+  {
+    id: 'first_light', motif: 'first_light', name: '破晓灯芯',
+    kind: 'buff', rarity: 'common', price: 7, pipelinePhase: 2,
+    shortTag: '首手 +32分',
+    description: '每回合第一手出分，基础分 +32。',
+    flavor: '今夜的第一束光，归先出手的人。',
+  },
+  {
+    id: 'seven_bond', motif: 'seven_bond', name: '合七星契',
+    kind: 'buff', rarity: 'uncommon', price: 9, pipelinePhase: 4,
+    shortTag: '每对合七 +1倍',
+    description: '选中骰中，每对点数之和为 7 的骰子使倍率 +1。每颗骰只配对一次。',
+    flavor: '相背的两面，也能在桌上重逢。',
+  },
+  {
+    id: 'echo_bell', motif: 'echo_bell', name: '回声铜钟',
+    kind: 'buff', rarity: 'uncommon', price: 8, pipelinePhase: 4,
+    shortTag: '本手重掷 +1.5倍',
+    description: '本手至少重掷过一次，倍率 +1.5。',
+    flavor: '第二声钟响，才是真正的赌约。',
+  },
+  {
+    id: 'lone_star', motif: 'lone_star', name: '孤星独掷',
+    kind: 'buff', rarity: 'rare', price: 11, pipelinePhase: 5,
+    shortTag: '出1～2颗 ×2.5倍',
+    description: '只打出 1 或 2 颗骰子时，总倍率 ×2.5。',
+    flavor: '不必满天星斗，一点便可照路。',
+  },
+  {
+    id: 'rose_window', motif: 'rose_window', name: '万象花窗',
+    kind: 'buff', rarity: 'rare', price: 11, pipelinePhase: 5,
+    shortTag: '五种点数 ×2倍',
+    description: '打出至少 5 种不同点数时，总倍率 ×2。',
+    flavor: '每一面都折射出另一种命运。',
+  },
+
+  // --- 厄咒（留给对面同样生效）---
+  {
     id: 'thorn_bind',
     motif: 'thorn_bind',
     name: '荆棘缚骰',
@@ -457,8 +502,8 @@ export const CARDS = Object.freeze([
     shortTag: '含1点 ×0.7倍',
     description: '若本手包含 1 点，总倍率 ×0.7。',
     flavor: '枯刺缠住孤幺，令势头骤敛。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'blind_eye',
     motif: 'blind_eye',
     name: '失明之眼',
@@ -469,8 +514,8 @@ export const CARDS = Object.freeze([
     shortTag: '无红4 -22分',
     description: '若本手不含 4 点，基础分 -22（最低保底 2 分）。',
     flavor: '不见赤色，便沦入盲目之罚。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'lead_weight',
     motif: 'lead_weight',
     name: '沉重铅块',
@@ -481,8 +526,8 @@ export const CARDS = Object.freeze([
     shortTag: '-1重投 & -6分',
     description: '每回合最大重投次数 -1（最低保底 1），且本手基础分 -6。',
     flavor: '坠在腕间的灰铅，拖慢每一次翻盘。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'rust_chip',
     motif: 'rust_chip',
     name: '锈蚀筹码',
@@ -493,8 +538,8 @@ export const CARDS = Object.freeze([
     shortTag: '基础分 ×0.75',
     description: '所有牌型基础分 ×0.75。',
     flavor: '青锈侵骨，价值已失其四分之一。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'cracked_die',
     motif: 'cracked_die',
     name: '裂面厄骰',
@@ -505,8 +550,8 @@ export const CARDS = Object.freeze([
     shortTag: '每颗6点 -10分',
     description: '若本手包含 6 点，每颗 6 点 -10 分。',
     flavor: '最沉的六点面上，早已爬满裂纹。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'greed_tax',
     motif: 'greed_tax',
     name: '抽血赌税',
@@ -517,8 +562,8 @@ export const CARDS = Object.freeze([
     shortTag: '每次重投 -8分',
     description: '本回合每使用过 1 次重投，本手基础分 -8。',
     flavor: '每一次反悔，都要用筹码偿还。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'hollow_chain',
     motif: 'hollow_chain',
     name: '锁链枷锁',
@@ -529,8 +574,8 @@ export const CARDS = Object.freeze([
     shortTag: '选>4颗 ×0.75倍',
     description: '若本手选中超过 4 颗骰子，总倍率 ×0.75。',
     flavor: '贪心攥得太满，锁链便会收紧。',
-  }),
-  Object.freeze({
+  },
+  {
     id: 'ash_curse',
     motif: 'ash_curse',
     name: '灰烬枯竭',
@@ -541,8 +586,67 @@ export const CARDS = Object.freeze([
     shortTag: '最终倍率 -0.3',
     description: '固定使最终倍率 -0.3（最低保持 0.4）。',
     flavor: '炉灰漫过桌面，压暗所有乘势。',
-  }),
-]);
+  },
+  {
+    id: 'dying_wick', motif: 'dying_wick', name: '残灯将熄',
+    kind: 'debuff', rarity: 'common', price: 0, pipelinePhase: 3,
+    shortTag: '末手 -24分',
+    description: '每回合最后一手出分，基础分 -24。',
+    flavor: '灯油见底，黑暗开始讨债。',
+  },
+  {
+    id: 'empty_seat', motif: 'empty_seat', name: '空席之债',
+    kind: 'debuff', rarity: 'common', price: 0, pipelinePhase: 3,
+    shortTag: '每颗未选骰 -6分',
+    description: '本手每留下 1 颗未打出的骰子，基础分 -6。',
+    flavor: '空下的座位，也有人替你记账。',
+  },
+  {
+    id: 'silent_bell', motif: 'silent_bell', name: '缄默丧钟',
+    kind: 'debuff', rarity: 'common', price: 0, pipelinePhase: 3,
+    shortTag: '未重掷 -12分',
+    description: '本手未重掷就出分，基础分 -12。',
+    flavor: '连回声也不肯回答。',
+  },
+  {
+    id: 'red_thorn', motif: 'red_thorn', name: '朱砂逆刺',
+    kind: 'debuff', rarity: 'uncommon', price: 0, pipelinePhase: 6,
+    shortTag: '含红4 ×0.7倍',
+    description: '打出任意一颗红四，总倍率 ×0.7。',
+    flavor: '越鲜艳的果实，越难下咽。',
+  },
+  {
+    id: 'twin_shadow', motif: 'twin_shadow', name: '重影噬骨',
+    kind: 'debuff', rarity: 'uncommon', price: 0, pipelinePhase: 3,
+    shortTag: '每对同点 -12分',
+    description: '每凑成一对同点骰，基础分 -12。四颗同点算两对。',
+    flavor: '每一双眼睛背后，都藏着另一双。',
+  },
+  {
+    id: 'broken_crown', motif: 'broken_crown', name: '折桂之刑',
+    kind: 'debuff', rarity: 'rare', price: 0, pipelinePhase: 6,
+    shortTag: '四进及以上 ×0.55倍',
+    description: '打出四进、三红、对堂或更高牌型时，总倍率 ×0.55。',
+    flavor: '冠冕越重，断裂的声响越清脆。',
+  },
+  {
+    id: 'heavy_toll', motif: 'heavy_toll', name: '沉金渡口',
+    kind: 'debuff', rarity: 'rare', price: 0, pipelinePhase: 6,
+    shortTag: '满20点 ×0.6倍',
+    description: '选中骰点数总和达到 20 时，总倍率 ×0.6。',
+    flavor: '船夫只称分量。',
+  },
+  {
+    id: 'eclipse', motif: 'eclipse', name: '初月蚀日',
+    kind: 'debuff', rarity: 'rare', price: 0, pipelinePhase: 6,
+    shortTag: '首手 ×0.5倍',
+    description: '每回合第一手出分，总倍率 ×0.5。',
+    flavor: '第一线微光也被它吞下。',
+  },
+].map(card => Object.freeze({
+  ...card,
+  points: POOL_COST[card.rarity] * (card.kind === 'buff' ? 1 : -1),
+})));
 
 const CARDS_BY_ID = Object.freeze(
   CARDS.reduce((acc, card) => {
@@ -551,12 +655,46 @@ const CARDS_BY_ID = Object.freeze(
   }, Object.create(null))
 );
 
-const BUFF_CARDS = Object.freeze(CARDS.filter((c) => c.kind === 'buff'));
-const DEBUFF_CARDS = Object.freeze(CARDS.filter((c) => c.kind === 'debuff'));
+export const POOL_PRESETS = Object.freeze([
+  { name: '万象齐聚', ids: CARDS.map(card => card.id) },
+  { name: '红四争魁', ids: [
+    'blood_eye', 'skeleton_lift', 'crimson_crown', 'bone_pairs',
+    'blind_eye', 'red_thorn', 'cracked_die', 'twin_shadow',
+  ] },
+  { name: '孤注留骰', ids: [
+    'scales', 'lone_star', 'twin_dice', 'first_light',
+    'empty_seat', 'hollow_chain', 'thorn_bind', 'heavy_toll',
+  ] },
+  { name: '逆时回响', ids: [
+    'hourglass', 'echo_bell', 'last_flame', 'seven_bond',
+    'greed_tax', 'silent_bell', 'dying_wick', 'eclipse', 'rust_chip',
+  ] },
+].map(({ name, ids }) => Object.freeze({ name, ids: Object.freeze(ids) })));
+
+export function inspectPool(ids) {
+  const unique = new Set(Array.isArray(ids) ? ids : []);
+  const cards = CARDS.filter(card => unique.has(card.id));
+  const buffs = cards.filter(card => card.points > 0);
+  const debuffs = cards.filter(card => card.points < 0);
+  const positive = buffs.reduce((sum, card) => sum + card.points, 0);
+  const negative = debuffs.reduce((sum, card) => sum + card.points, 0);
+  const valid = cards.length === ids?.length && positive > 0 && positive + negative === 0;
+  return { buffs, debuffs, positive, negative, valid };
+}
+
+function resolvePool(ids) {
+  const pool = inspectPool(ids);
+  return pool.valid ? pool : inspectPool(POOL_PRESETS[0].ids);
+}
 
 // ============================================================================
-// 三、6 件主动消耗道具（ITEMS）
+// 三、主动消耗道具（ITEMS）
 // ============================================================================
+
+export const SPECIAL_DICE = Object.freeze({
+  gilded_die: { name: '鎏金骨骰', color: 0xffb536, effect: '基础分加点数的 8 倍', chipsPerPip: 8 },
+  frost_die: { name: '霜晶骨骰', color: 0x68dfff, effect: '倍率 +1.5', mult: 1.5 },
+});
 
 export const ITEMS = Object.freeze([
   Object.freeze({
@@ -626,6 +764,27 @@ export const ITEMS = Object.freeze([
     description: '本回合立即额外获得 +2 次重投机会。',
     flavor: '捏碎一截旧骨，向暗夜再赊两次机会。',
   }),
+  Object.freeze({
+    id: 'red_ink', motif: 'red_ink', name: '四点朱砂', price: 7,
+    usablePhases: Object.freeze(['player_dice']), needsTarget: 'selected_die',
+    shortTag: '一颗改为红4',
+    description: '先选中 1 颗骰子，使用后直接将它改成红四。',
+    flavor: '落笔四点，朱砂入骨。',
+  }),
+  Object.freeze({
+    id: 'reverse_seal', motif: 'reverse_seal', name: '阴阳骨符', price: 6,
+    usablePhases: Object.freeze(['player_dice']), needsTarget: 'selected_dice',
+    shortTag: '翻转选中骰',
+    description: '将选中的骰子全部翻到对面。1 与 6、2 与 5、3 与 4 互换。',
+    flavor: '正反相合，恰是七点。',
+  }),
+  ...Object.entries(SPECIAL_DICE).map(([id, die]) => Object.freeze({
+    id, motif: id, name: die.name, price: 10,
+    usablePhases: Object.freeze(['player_dice']), needsTarget: 'none',
+    shortTag: id === 'gilded_die' ? '加金骰 · 点数×8分' : '加冰骰 · +1.5倍',
+    description: `立即加掷一颗${die.name}，保留到本回合结束。每次选它出分时，${die.effect}。可重掷、改点。`,
+    flavor: id === 'gilded_die' ? '越沉的金子，落地越响。' : '霜花封住的，是另一次机会。',
+  })),
 ]);
 
 const ITEMS_BY_ID = Object.freeze(
@@ -1085,20 +1244,19 @@ export function scoreHand({
   allValues = null,
   cards = [],
   handIndex = 0,
-  totalHands = null,
+  totalHands,
   rerollsUsed = 0,
   handRerollsUsed = null,
   isOpponent = false,
+  selectedDieTypes = [],
 } = {}) {
   const selectedClean = sanitizeDiceValues(selectedValues);
   const allClean = Array.isArray(allValues)
     ? sanitizeDiceValues(allValues)
     : selectedClean;
 
-  const safeTotalHands = Math.max(
-    1,
-    toFiniteInt(totalHands, isOpponent ? 2 : 3)
-  );
+  const defaultHands = isOpponent ? 2 : 3;
+  const safeTotalHands = Math.max(1, toFiniteInt(totalHands ?? defaultHands, defaultHands));
   const safeHandIndex = clamp(
     toFiniteInt(handIndex, 0),
     0,
@@ -1159,7 +1317,17 @@ export function scoreHand({
   });
 
   // 按双乘区管线阶段稳定排序（同阶段内保持手牌从左到右的顺序）
-  const orderedEntries = resolveCardEntries(cards).sort((a, b) => {
+  const orderedEntries = resolveCardEntries(cards);
+  selectedClean.forEach((_, index) => {
+    const id = selectedDieTypes[index];
+    if (id !== 'gilded_die' && id !== 'frost_die') return;
+    orderedEntries.push({
+      card: { id, name: SPECIAL_DICE[id].name, kind: 'buff', pipelinePhase: id === 'gilded_die' ? 2 : 4 },
+      dieIndex: index,
+      originalIndex: (cards?.length || 0) + index,
+    });
+  });
+  orderedEntries.sort((a, b) => {
     const phaseDiff = a.card.pipelinePhase - b.card.pipelinePhase;
     return phaseDiff !== 0 ? phaseDiff : a.originalIndex - b.originalIndex;
   });
@@ -1168,17 +1336,58 @@ export function scoreHand({
   const c4 = pattern.counts[4];
   const c6 = pattern.counts[6];
   const sum = pattern.sum;
+  const pairs = pattern.counts.reduce((n, count) => n + Math.floor(count / 2), 0);
 
   for (let i = 0; i < orderedEntries.length; i += 1) {
-    const { card, originalIndex } = orderedEntries[i];
+    const { card, originalIndex, dieIndex } = orderedEntries[i];
     const prevChips = chips;
     const prevMult = mult;
     let triggered = false;
     let badgeText = '';
     let stepIntensity = 2;
 
+    const addChips = amount => {
+      if (!amount) return;
+      chips = Math.max(0, chips + amount);
+      triggered = true;
+      badgeText = `${amount > 0 ? '+' : ''}${amount} 分`;
+      stepIntensity = Math.abs(amount) >= 30 ? 3 : 2;
+    };
+    const addMult = amount => {
+      if (!amount) return;
+      mult = round2(mult + amount);
+      triggered = true;
+      badgeText = `+${amount} 倍`;
+      stepIntensity = 3;
+    };
+    const scaleMult = factor => {
+      mult = Math.max(0.1, round2(mult * factor));
+      triggered = true;
+      badgeText = `×${factor} 倍`;
+      stepIntensity = factor >= 2 ? 4 : 2;
+    };
+
     switch (card.id) {
-      // --- Buff 10 张 ---
+      case 'gilded_die': addChips(selectedClean[dieIndex] * SPECIAL_DICE.gilded_die.chipsPerPip); break;
+      case 'frost_die': addMult(SPECIAL_DICE.frost_die.mult); break;
+      case 'bone_pairs': addChips(pairs * 16); break;
+      case 'first_light': if (safeHandIndex === 0) addChips(32); break;
+      case 'seven_bond': {
+        const c = pattern.counts;
+        addMult(Math.min(c[1], c[6]) + Math.min(c[2], c[5]) + Math.min(c[3], c[4]));
+        break;
+      }
+      case 'echo_bell': if (safeHandRerollsUsed > 0) addMult(1.5); break;
+      case 'lone_star': if (selectedClean.length <= 2) scaleMult(2.5); break;
+      case 'rose_window': if (pattern.counts.filter(Boolean).length >= 5) scaleMult(2); break;
+      case 'dying_wick': if (isLastHand) addChips(-24); break;
+      case 'empty_seat': addChips(-6 * unselectedCount); break;
+      case 'silent_bell': if (!safeHandRerollsUsed) addChips(-12); break;
+      case 'red_thorn': if (c4) scaleMult(0.7); break;
+      case 'twin_shadow': addChips(-12 * pairs); break;
+      case 'broken_crown': if (HIGH_HAND_IDS.has(pattern.id)) scaleMult(0.55); break;
+      case 'heavy_toll': if (sum >= 20) scaleMult(0.6); break;
+      case 'eclipse': if (safeHandIndex === 0) scaleMult(0.5); break;
       case 'blood_eye': {
         if (c4 > 0) {
           const bonus = c4 * 18;
@@ -1274,7 +1483,6 @@ export function scoreHand({
         break;
       }
 
-      // --- Debuff 8 张 ---
       case 'thorn_bind': {
         if (c1 > 0) {
           mult = Math.max(0.1, round2(mult * 0.7));
@@ -1340,7 +1548,7 @@ export function scoreHand({
         break;
       }
       case 'ash_curse': {
-        mult = Math.max(0.4, round2(mult - 0.3));
+        mult = Math.max(Math.min(mult, 0.4), round2(mult - 0.3));
         triggered = true;
         badgeText = '-0.3 倍';
         stepIntensity = 2;
@@ -1351,11 +1559,11 @@ export function scoreHand({
     }
 
     if (triggered) {
-      triggeredCardIds.push(card.id);
+      if (dieIndex === undefined) triggeredCardIds.push(card.id);
       steps.push({
-        sourceType: 'card',
+        sourceType: dieIndex === undefined ? 'card' : 'die',
         sourceId: card.id,
-        cardIndex: originalIndex,
+        ...(dieIndex === undefined ? { cardIndex: originalIndex } : { dieIndex }),
         motif: card.motif,
         sourceName: card.name,
         kind: card.kind,
@@ -1719,6 +1927,14 @@ function calcOpponentFloor(ante, round) {
   return Math.round((baseAtAnte4 * mult) / 5) * 5;
 }
 
+// 平分仍判负。首次严格领先拿基础赏筹，之后每满一倍目标再加一份。
+export function roundReward(score, target, baseGold) {
+  const won = target > 0 && score > target;
+  const multiplier = won ? Math.floor(score / target) : 0;
+  const bonusGold = Math.max(0, multiplier - 1) * baseGold;
+  return { won, multiplier, bonusGold, rewardGold: multiplier * baseGold };
+}
+
 /**
  * 获取指定大轮（ante >= 1）与小回合（round 1..3）的完整规则配置
  * @param {number} ante
@@ -1732,67 +1948,46 @@ export function getRoundConfig(ante = 1, round = 1) {
   const opponentDiceCount = Math.min(9, 5 + safeAnte);
   const opponentFloor = calcOpponentFloor(safeAnte, safeRound);
 
-  // 阶段一盲抽牌桌阶梯曲线（4 -> 5 -> 6 张，交换速度与假动作渐进开启）
-  let draftCount = 4;
-  let draftBuffCount = 2;
-  let draftDebuffCount = 2;
+  // 每桌绿、红牌等量，第三轮起各发三张。
+  const draftBuffCount = stageIndex <= 2 ? 2 : 3;
+  const draftDebuffCount = draftBuffCount;
+  const draftCount = draftBuffCount + draftDebuffCount;
   let shuffleSwaps = 6;
   let swapDurationMs = 340;
   let hasFakeSwap = false;
   let revealDurationMs = 2600;
 
   if (stageIndex === 1) {
-    draftCount = 4;
-    draftBuffCount = 2;
-    draftDebuffCount = 2;
     shuffleSwaps = 6;
     swapDurationMs = 340;
     hasFakeSwap = false;
     revealDurationMs = 2600;
   } else if (stageIndex === 2) {
-    draftCount = 4;
-    draftBuffCount = 2;
-    draftDebuffCount = 2;
     shuffleSwaps = 8;
     swapDurationMs = 295;
     hasFakeSwap = false;
     revealDurationMs = 2400;
   } else if (stageIndex === 3) {
-    draftCount = 5;
-    draftBuffCount = 3;
-    draftDebuffCount = 2;
     shuffleSwaps = 9;
     swapDurationMs = 265;
     hasFakeSwap = true;
     revealDurationMs = 2200;
   } else if (stageIndex === 4) {
-    draftCount = 5;
-    draftBuffCount = 3;
-    draftDebuffCount = 2;
     shuffleSwaps = 10;
     swapDurationMs = 245;
     hasFakeSwap = true;
     revealDurationMs = 2100;
   } else if (stageIndex === 5) {
-    draftCount = 5;
-    draftBuffCount = 2;
-    draftDebuffCount = 3;
     shuffleSwaps = 11;
     swapDurationMs = 225;
     hasFakeSwap = true;
     revealDurationMs = 2000;
   } else if (stageIndex === 6) {
-    draftCount = 6;
-    draftBuffCount = 3;
-    draftDebuffCount = 3;
     shuffleSwaps = 12;
     swapDurationMs = 210;
     hasFakeSwap = true;
     revealDurationMs = 1900;
   } else {
-    draftCount = 6;
-    draftBuffCount = 3;
-    draftDebuffCount = 3;
     shuffleSwaps = Math.min(14, 12 + Math.floor((stageIndex - 5) / 2));
     swapDurationMs = Math.max(165, 205 - (stageIndex - 6) * 8);
     hasFakeSwap = true;
@@ -1847,11 +2042,12 @@ export function getRoundConfig(ante = 1, round = 1) {
 }
 
 /**
- * 依据回合配置生成阶段一盲抽牌池（不重复抽选 Buff + Debuff 并打乱顺序）
+ * 每一色优先不重复，极小的自选池抽空后会重新洗入。
  * @param {object} [config]
  * @param {() => number} [rng]
+ * @param {string[]} [poolIds]
  */
-export function createDraftPool(config = null, rng = Math.random) {
+export function createDraftPool(config = null, rng = Math.random, poolIds = null) {
   const resolved = config || getRoundConfig(1, 1);
   const buffCount = Math.max(
     0,
@@ -1872,12 +2068,13 @@ export function createDraftPool(config = null, rng = Math.random) {
   const isFirstTutorial = Boolean(
     resolved.isTutorialRound || (resolved.ante === 1 && resolved.round === 1)
   );
-  const buffSource = isFirstTutorial
-    ? BUFF_CARDS.filter((c) => c.id !== 'crimson_crown')
-    : BUFF_CARDS;
+  const { buffs, debuffs } = resolvePool(poolIds);
+  const buffSource = isFirstTutorial && buffs.length > buffCount
+    ? buffs.filter((c) => c.id !== 'crimson_crown')
+    : buffs;
 
   const pickedBuffs = drawDistinct(buffSource, buffCount, rng);
-  const pickedDebuffs = drawDistinct(DEBUFF_CARDS, debuffCount, rng);
+  const pickedDebuffs = drawDistinct(debuffs, debuffCount, rng);
 
   const combined = shuffleArray([...pickedBuffs, ...pickedDebuffs], rng);
 
@@ -1936,19 +2133,21 @@ function weightedSampleWithoutReplacement(pool, count, weightFn, rng = Math.rand
 
 /**
  * 生成 3 货架暗黑商店库存：
- * - cards: 3 张 Buff 塔罗牌
+ * - cards: 最多 3 张不重复的增益塔罗牌
  * - items: 3 件主动消耗道具
  * - burn: 焚牌删卡服务配置
  * @param {number} ante
  * @param {Array<object|string>} [playerCards]
  * @param {Array<object|string>} [playerItems]
  * @param {() => number} [rng]
+ * @param {string[]} [poolIds]
  */
 export function generateShopStock(
   ante = 1,
   playerCards = [],
   playerItems = [],
-  rng = Math.random
+  rng = Math.random,
+  poolIds = null
 ) {
   const safeAnte = Math.max(1, toFiniteInt(ante, 1));
   const ownedCardEntries = resolveCardEntries(playerCards);
@@ -1973,7 +2172,7 @@ export function generateShopStock(
 
   // 货架 1：3 张 Buff 牌（随 Ante 提升 rare 权重，略降已大量持有的重复牌权重）
   const shopCardsRaw = weightedSampleWithoutReplacement(
-    BUFF_CARDS,
+    resolvePool(poolIds).buffs,
     3,
     (card) => {
       let w =

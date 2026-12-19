@@ -20,7 +20,6 @@ import {
   createShopCabinetPBRTextures,
   createDiceFaceMaterialSet,
   createTarotCardTexture,
-  getItemEmblemDataURL,
 } from './art-assets.js';
 
 // ============================================================================
@@ -160,7 +159,7 @@ const CAMERA_PRESETS = {
     fov: 45,
   },
   TABLE_DICE: {
-    pos: new THREE.Vector3(0, 2.86, 4.98),
+    pos: new THREE.Vector3(0, 3.48, 4.78),
     target: new THREE.Vector3(0, 0.26, -0.22),
     fov: 44,
   },
@@ -885,111 +884,53 @@ function createBronzePlaqueTexture(text, opts = {}) {
   return tex;
 }
 
-/**
- * 中层禁忌遗物底座正面铭牌贴图（融合 getItemEmblemDataURL 徽章 + 古铜蚀刻器名）
- */
-function createItemNameplateTexture(item, sold, isAliveFn) {
-  const width = 288;
-  const height = 84;
+// 绿绒衬板的压金圆纹与桌面光环呼应，边缘压暗模拟柜壁遮光。
+function createShelfLining() {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = 1536;
+  canvas.height = 320;
   const ctx = canvas.getContext('2d');
-
-  const drawFrameAndText = (emblemImg = null) => {
-    const bg = ctx.createLinearGradient(0, 0, 0, height);
-    if (sold) {
-      bg.addColorStop(0, '#161311');
-      bg.addColorStop(1, '#0d0b0a');
-    } else {
-      bg.addColorStop(0, '#23180f');
-      bg.addColorStop(0.5, '#2d1e12');
-      bg.addColorStop(1, '#140d08');
-    }
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, width, height);
-
-    ctx.strokeStyle = sold ? '#554a40' : '#cfa456';
-    ctx.lineWidth = 2.6;
-    ctx.strokeRect(3, 3, width - 6, height - 6);
-
-    ctx.strokeStyle = sold ? 'rgba(110, 96, 84, 0.25)' : 'rgba(220, 180, 108, 0.36)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(7.5, 7.5, width - 15, height - 15);
-
-    // 左侧圆形古铜徽章槽
-    const ex = 44;
-    const ey = height * 0.5;
-    const er = 30;
+  ctx.fillStyle = '#081611';
+  ctx.fillRect(0, 0, 1536, 320);
+  for (let x of [256, 768, 1280]) {
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(ex, ey, er, 0, TWO_PI);
-    ctx.clip();
-    ctx.fillStyle = '#0e0a07';
-    ctx.fillRect(ex - er, ey - er, er * 2, er * 2);
-    if (emblemImg) {
-      ctx.globalAlpha = sold ? 0.35 : 1.0;
-      ctx.drawImage(emblemImg, ex - er - 2, ey - er - 2, (er + 2) * 2, (er + 2) * 2);
-      ctx.globalAlpha = 1.0;
-    } else {
-      ctx.strokeStyle = sold ? '#584d42' : '#d2a858';
-      ctx.lineWidth = 2;
+    ctx.translate(x, 160);
+    const light = ctx.createRadialGradient(0, 0, 5, 0, 0, 237);
+    light.addColorStop(0, '#436044');
+    light.addColorStop(0.6, '#233f30');
+    light.addColorStop(1, '#091910');
+    ctx.fillStyle = light;
+    ctx.fillRect(-256, -160, 512, 320);
+    ctx.strokeStyle = '#b598565c';
+    ctx.lineWidth = 2;
+    for (const radius of [127, 144]) {
       ctx.beginPath();
-      ctx.arc(ex, ey, er * 0.52, 0, TWO_PI);
+      ctx.arc(0, 0, radius, 0, TWO_PI);
       ctx.stroke();
     }
-    ctx.restore();
-
-    ctx.strokeStyle = sold ? '#5a4e42' : '#d8ae5e';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(ex, ey, er, 0, TWO_PI);
-    ctx.stroke();
-
-    // 右侧名称与简短标签
-    const nameStr = sold ? '已售罄' : (item?.name || '禁忌器');
-    const tagStr = sold ? '空置铜座' : (item?.shortTag || '');
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
-    ctx.shadowBlur = 3;
-    ctx.shadowOffsetY = 1.5;
-    ctx.font = '700 28px "Noto Serif SC", "Songti SC", "Microsoft YaHei", Georgia, serif';
-    ctx.fillStyle = sold ? '#796d61' : '#f6dc9e';
-    ctx.fillText(nameStr, 86, tagStr ? 31 : 43, 188);
-
-    if (tagStr) {
-      ctx.font = '500 16px "Noto Serif SC", "Microsoft YaHei", sans-serif';
-      ctx.fillStyle = sold ? '#5e554c' : '#c6aa78';
-      ctx.fillText(tagStr, 86, 59, 188);
+    for (let i = 0; i < 48; i++) {
+      ctx.rotate(TWO_PI / 48);
+      ctx.fillStyle = i % 6 ? '#9b925880' : '#d8b36fa0';
+      ctx.fillRect(-1.5, 130, 3, i % 6 ? 7 : 16);
+    }
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(193 * side, 0);
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeRect(-13, -13, 26, 26);
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.restore();
     }
     ctx.restore();
-  };
-
-  drawFrameAndText(null);
+  }
+  const shade = ctx.createLinearGradient(0, 0, 0, 320);
+  shade.addColorStop(0, '#050300ee');
+  shade.addColorStop(0.45, '#06030000');
+  shade.addColorStop(1, '#050300cc');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, 1536, 320);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-
-  if (item && typeof Image !== 'undefined') {
-    try {
-      const url = getItemEmblemDataURL(item.motif || item.id);
-      if (url) {
-        const img = new Image();
-        img.onload = () => {
-          if (typeof isAliveFn === 'function' && !isAliveFn()) return;
-          drawFrameAndText(img);
-          tex.needsUpdate = true;
-        };
-        img.src = url;
-      }
-    } catch {
-      // ignore if canvas/image unavailable
-    }
-  }
-
   return tex;
 }
 
@@ -1587,7 +1528,6 @@ class SkullCup {
   constructor(scene) {
     this.scene = scene;
     this.root = new THREE.Group();
-    this.root.position.set(1.84, 0.80, 0.72);
     this.root.visible = false;
     scene.add(this.root);
 
@@ -1599,8 +1539,11 @@ class SkullCup {
     this.busy = false;
     this.owner = 'player';
 
-    this.playerRestPos = new THREE.Vector3(1.84, 0.80, 0.72);
-    this.opponentRestPos = new THREE.Vector3(1.65, 1.32, -1.75);
+    // 骰子散落区上方、右后桌沿外。只有倾倒时才恢复完整尺寸。
+    this.restScale = 0.66;
+    this.playerRestPos = new THREE.Vector3(3.04, 1.40, -1.04);
+    this.opponentRestPos = new THREE.Vector3(3.30, 1.25, -1.72);
+    this.root.position.copy(this.playerRestPos);
     this.hiddenPos = new THREE.Vector3(2.85, 1.85, -3.45);
 
     this._ownedGeos = [];
@@ -1725,7 +1668,7 @@ class SkullCup {
     this.visual.add(hitMesh);
     this.pickTargets.push(hitMesh);
 
-    // 8. 可交互悬停时的桌面古金光环（投影于毡面 y=0.01）
+    // 8. 古金光环随头骨悬停在桌外
     const auraGeo = this._trackGeo(new THREE.PlaneGeometry(1.38, 1.38));
     this.auraMat = this._trackMat(
       new THREE.ShaderMaterial({
@@ -1744,7 +1687,7 @@ class SkullCup {
     );
     this.auraMesh = new THREE.Mesh(auraGeo, this.auraMat);
     this.auraMesh.rotation.x = -Math.PI * 0.5;
-    this.auraMesh.position.set(this.playerRestPos.x, 0.012, this.playerRestPos.z);
+    this.auraMesh.scale.setScalar(this.restScale);
     this.auraMesh.visible = false;
     this.scene.add(this.auraMesh);
   }
@@ -1790,7 +1733,8 @@ class SkullCup {
       const showAura = this.interactive && this.owner === 'player';
       this.auraMesh.visible = showAura;
       if (showAura) {
-        this.auraMesh.position.set(this.root.position.x, 0.012, this.root.position.z);
+        this.auraMesh.position.copy(this.root.position);
+        this.auraMesh.position.y -= 0.36;
         this.auraMat.uniforms.uOpacity.value = damp(
           this.auraMat.uniforms.uOpacity.value,
           this.hovered ? 0.85 : 0.42 + pulse * 0.18,
@@ -1970,7 +1914,7 @@ const SHOP_CAB_H = 2.68;
 const SHOP_CAB_D = 0.82;
 const SHOP_SHELF_THICK = 0.076;
 const SHOP_SHELF_YS = [0.28, 1.08, 1.88]; // 0: 底层焚牌炉, 1: 中层禁忌器, 2: 上层塔罗牌
-const SHOP_SLOT_XS = [-1.16, 0.0, 1.16];
+const SHOP_SLOT_XS = [-1.08, 0.0, 1.08];
 
 const DEFAULT_SHOP_PREVIEW_STOCK = {
   cards: [
@@ -2010,7 +1954,6 @@ class ShopAlcove {
     this._dynamicGeos = [];
     this._dynamicMats = [];
     this._dynamicTex = [];
-    this._populateToken = 0;
 
     // 独立特效组与飞行粒子/购买动画任务（不受 populateGoods 刷新打断）
     this.goodsGroup = new THREE.Group();
@@ -2150,6 +2093,18 @@ class ShopAlcove {
     backBoard.receiveShadow = true;
     this.root.add(backBoard);
 
+    const lining = this._trackMat(new THREE.MeshStandardMaterial({
+      map: this._trackTex(createShelfLining()),
+      normalMap: createFeltPBRTextures().normalMap,
+      roughness: 0.98,
+    }));
+    const liningGeo = this._trackGeo(new THREE.PlaneGeometry(W - 0.24, 0.74));
+    for (const sy of SHOP_SHELF_YS.slice(1)) {
+      const panel = new THREE.Mesh(liningGeo, lining);
+      panel.position.set(0, sy + 0.4, -D * 0.5 + 0.085);
+      this.root.add(panel);
+    }
+
     // 左右厚侧立板
     const sideGeo = this._trackGeo(new THREE.BoxGeometry(0.14, H, D));
     const cornerBarGeo = this._trackGeo(new THREE.BoxGeometry(0.036, H, 0.036));
@@ -2181,8 +2136,9 @@ class ShopAlcove {
     // 三层搁板（y = 0.28, 1.08, 1.88）+ 前沿锻铁护条 + 左前缘 3D 蚀刻古铜层标铭牌
     const shelfGeo = this._trackGeo(new THREE.BoxGeometry(W - 0.18, SHOP_SHELF_THICK, D - 0.05));
     const ironStripGeo = this._trackGeo(new THREE.BoxGeometry(W - 0.14, 0.042, 0.026));
-    const tierPlaqueGeo = this._trackGeo(new THREE.BoxGeometry(0.48, 0.118, 0.02));
-    const tierLabels = ['Ⅲ · 焚牌炉', 'Ⅱ · 禁忌器', 'Ⅰ · 塔罗牌'];
+    const tierPlaqueGeo = this._trackGeo(new THREE.BoxGeometry(0.32, 0.134, 0.02));
+    const tierLabels = ['焚牌炉', '禁忌器', '塔罗牌'];
+    const filletGeo = this._trackGeo(new THREE.BoxGeometry(W - 0.14, 0.009, 0.018));
 
     for (let i = 0; i < SHOP_SHELF_YS.length; i++) {
       const sy = SHOP_SHELF_YS[i];
@@ -2194,14 +2150,19 @@ class ShopAlcove {
       const strip = new THREE.Mesh(ironStripGeo, this._ironMat);
       strip.position.set(0, sy, D * 0.5 - 0.012);
       this.root.add(strip);
+      for (const offset of [-0.032, 0.032]) {
+        const edge = new THREE.Mesh(filletGeo, this._brassMat);
+        edge.position.set(0, sy + offset, D * 0.5 - 0.005);
+        this.root.add(edge);
+      }
 
       // 左前缘 3D 蚀刻古铜层标铭牌（精确避开槽位 0 价签）
       const tierTex = this._trackTex(
         createBronzePlaqueTexture(tierLabels[i], {
-          width: 320,
-          height: 82,
+          width: 208,
+          height: 84,
           variant: 'tier',
-          fontSize: 34,
+          fontSize: 38,
         })
       );
       const tierFaceMat = this._trackMat(
@@ -2221,7 +2182,7 @@ class ShopAlcove {
         tierFaceMat,
         this._plaqueBackingMat,
       ]);
-      tierPlaque.position.set(-1.65, sy, D * 0.5 + 0.016);
+      tierPlaque.position.set(-1.73, sy, D * 0.5 + 0.016);
       tierPlaque.rotation.x = -0.06;
       this.root.add(tierPlaque);
     }
@@ -2415,7 +2376,11 @@ class ShopAlcove {
 
     // 两侧融蜡跳动烛台（4 根高低错落）
     const waxMat = this._trackMat(new THREE.MeshStandardMaterial({ color: 0xddd0b8, roughness: 0.72 }));
-    const candleFlameGeo = this._trackGeo(new THREE.ConeGeometry(0.032, 0.11, 8));
+    const candleFlameGeo = this._trackGeo(new THREE.PlaneGeometry(0.13, 0.21));
+    const flameMat = this._trackMat(new THREE.MeshBasicMaterial({
+      map: this._innerFlameTex, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, toneMapped: false,
+    }));
     const candleSpecs = [
       { x: -1.32, z: 0.06, h: 0.30 },
       { x: -1.04, z: 0.15, h: 0.19 },
@@ -2432,9 +2397,8 @@ class ShopAlcove {
       wax.position.set(c.x, sy + 0.036 + c.h * 0.5, c.z);
       this.root.add(wax);
 
-      const flameMat = this._trackMat(new THREE.MeshBasicMaterial({ color: 0xffcf78 }));
       const flame = new THREE.Mesh(candleFlameGeo, flameMat);
-      flame.position.set(c.x, sy + 0.056 + c.h + 0.042, c.z);
+      flame.position.set(c.x, sy + 0.036 + c.h + 0.082, c.z);
       this.root.add(flame);
       this._candleFlames.push({ mesh: flame, baseY: flame.position.y, phase: i * 1.9 });
     }
@@ -2603,21 +2567,14 @@ class ShopAlcove {
   _createPricePlaque(text, variant, width, height) {
     const tex = this._trackDynTex(
       createBronzePlaqueTexture(text, {
-        width: width > 0.55 ? 360 : 240,
-        height: 76,
+        width: 432,
+        height: 80,
         variant,
-        fontSize: width > 0.55 ? 32 : 34,
+        fontSize: 40,
       })
     );
-    const faceMat = this._trackDynMat(
-      new THREE.MeshStandardMaterial({
-        map: tex,
-        roughness: 0.40,
-        metalness: 0.34,
-        emissive: new THREE.Color(variant === 'burn' ? 0x6b2814 : variant === 'sold' || variant === 'burnSold' ? 0x000000 : 0x563d16),
-        emissiveIntensity: variant === 'sold' || variant === 'burnSold' ? 0.0 : 0.24,
-      })
-    );
+    // 价签使用独立色彩，避免烛火与正面聚光遮掉数字。
+    const faceMat = this._trackDynMat(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
     const geo = this._trackDynGeo(new THREE.BoxGeometry(width, height, 0.018));
     return new THREE.Mesh(geo, [
       this._plaqueBackingMat,
@@ -2630,7 +2587,7 @@ class ShopAlcove {
   }
 
   /**
-   * 为中层禁忌器搭建 6 种高辨识度 3D 程序化实体模型
+   * 为中层禁忌器搭建 3D 程序化实体模型
    */
   _buildRelicModel(itemId, ownGeos, ownMats) {
     const g = new THREE.Group();
@@ -2677,6 +2634,43 @@ class ShopAlcove {
     );
 
     switch (itemId) {
+      case 'gilded_die':
+      case 'frost_die':
+      case 'red_ink':
+      case 'reverse_seal': {
+        const colors = { gilded_die: 0xffb536, frost_die: 0x68dfff, red_ink: 0xff4433, reverse_seal: 0xbc98ff };
+        const color = colors[itemId];
+        const glow = tMat(new THREE.MeshStandardMaterial({
+          color, emissive: color, emissiveIntensity: 0.65, metalness: 0.32, roughness: 0.34,
+        }));
+        accentMats.push({ mat: glow, base: 0.65, hover: 1.45 });
+        const dieRoot = new THREE.Group();
+        dieRoot.position.y = 0.29;
+        dieRoot.rotation.set(0.46, -0.48, 0.24);
+        g.add(dieRoot);
+        const faces = createDiceFaceMaterialSet();
+        const mats = DICE_FACE_DEFS.map(({ value }) => tMat(new THREE.MeshStandardMaterial({
+          color: itemId === 'red_ink' ? 0xffe7d4 : color,
+          map: faces[value - 1].map, normalMap: faces[value - 1].normalMap, roughness: 0.55,
+        })));
+        const die = new THREE.Mesh(this._miniDieGeo, [...mats, glow]);
+        die.scale.setScalar(0.51);
+        if (itemId === 'red_ink') die.rotation.y = Math.PI / 2;
+        dieRoot.add(die);
+        const ring = new THREE.Mesh(tGeo(new THREE.TorusGeometry(0.235, 0.008, 8, 44)), glow);
+        ring.rotation.x = itemId === 'reverse_seal' ? 0.15 : 1.22;
+        ring.rotation.z = -0.56;
+        dieRoot.add(ring);
+        if (itemId === 'reverse_seal') {
+          for (const sign of [-1, 1]) {
+            const arrow = new THREE.Mesh(tGeo(new THREE.ConeGeometry(0.034, 0.065, 4)), glow);
+            arrow.position.x = sign * 0.235;
+            arrow.rotation.z = sign === 1 ? 0 : Math.PI;
+            ring.add(arrow);
+          }
+        }
+        break;
+      }
       case 'peep_mirror': {
         // 窥视之镜：古铜雕花椭圆手镜框 + 幽暗青光裂纹镜面 + 中心瞳孔纹章
         const mirrorRoot = new THREE.Group();
@@ -3100,8 +3094,6 @@ class ShopAlcove {
    */
   populateGoods(stock, state = {}) {
     const { gold = 0, itemSlotsFull = false } = state || {};
-    const token = ++this._populateToken;
-    const isAlive = () => this._populateToken === token;
     this._clearDynamicGoods();
 
     const safeStock = stock || DEFAULT_SHOP_PREVIEW_STOCK;
@@ -3124,7 +3116,7 @@ class ShopAlcove {
     for (let i = 0; i < cards.length; i++) {
       const card = cards[i];
       if (!card) continue;
-      const cx = SHOP_SLOT_XS[i];
+      const cx = (i - (cards.length - 1) / 2) * SHOP_SLOT_XS[2];
       const price = Number(card.price) || 0;
       const sold = Boolean(card.purchased);
       const affordable = !sold && gold >= price;
@@ -3139,10 +3131,9 @@ class ShopAlcove {
       easelBack.rotation.x = 0.28;
       this.goodsGroup.add(easelBack);
 
-      // 搁板前唇古铜价签（✦ 7 / 已售）
-      const tagText = sold ? '已售' : `✦ ${price}`;
+      const tagText = sold ? '已售' : `${card.name}  ✦ ${price}`;
       const tagVariant = sold ? 'sold' : affordable ? 'gold' : 'unaffordable';
-      const plaque = this._createPricePlaque(tagText, tagVariant, 0.38, 0.114);
+      const plaque = this._createPricePlaque(tagText, tagVariant, 0.84, 0.151);
       plaque.position.set(cx, SHOP_SHELF_YS[2], plaqueZ);
       plaque.rotation.x = -0.06;
       this.goodsGroup.add(plaque);
@@ -3155,8 +3146,8 @@ class ShopAlcove {
 
       const frontMat = new THREE.MeshStandardMaterial({
         map: createTarotCardTexture(card, 'idle'),
-        roughness: 0.38,
-        metalness: 0.14,
+        roughness: 0.87,
+        metalness: 0.025,
         emissive: new THREE.Color(0x6b4e20),
         emissiveIntensity: 0.10,
       });
@@ -3195,6 +3186,8 @@ class ShopAlcove {
 
       // 宽容不可见射线点击盒
       const key = `card:${i}`;
+      plaque.userData.shopEntryKey = key;
+      this._pickMeshes.push(plaque);
       const hitMesh = new THREE.Mesh(cardHitGeo, hitMat);
       hitMesh.position.set(cx, cardShelfTop + 0.33, 0.08);
       hitMesh.userData.shopEntryKey = key;
@@ -3233,7 +3226,6 @@ class ShopAlcove {
     const itemShelfTop = SHOP_SHELF_YS[1] + SHOP_SHELF_THICK * 0.5;
     const pedBaseGeo = this._trackDynGeo(new THREE.CylinderGeometry(0.22, 0.26, 0.055, 8));
     const pedPadGeo = this._trackDynGeo(new THREE.CylinderGeometry(0.19, 0.20, 0.016, 16));
-    const namePlateGeo = this._trackDynGeo(new THREE.BoxGeometry(0.42, 0.125, 0.014));
     const itemHitGeo = this._trackDynGeo(new THREE.BoxGeometry(0.58, 0.68, 0.32));
 
     for (let i = 0; i < items.length; i++) {
@@ -3253,33 +3245,10 @@ class ShopAlcove {
       pad.position.set(cx, itemShelfTop + 0.062, 0.02);
       this.goodsGroup.add(pad);
 
-      // 底座前侧古铜铭牌（含 getItemEmblemDataURL 徽章与中文名称）
-      const nameTex = this._trackDynTex(createItemNameplateTexture(item, sold, isAlive));
-      const nameFaceMat = this._trackDynMat(
-        new THREE.MeshStandardMaterial({
-          map: nameTex,
-          roughness: 0.42,
-          metalness: 0.32,
-          emissive: new THREE.Color(sold ? 0x000000 : 0x4c3614),
-          emissiveIntensity: sold ? 0.0 : 0.18,
-        })
-      );
-      const namePlate = new THREE.Mesh(namePlateGeo, [
-        this._plaqueBackingMat,
-        this._plaqueBackingMat,
-        this._plaqueBackingMat,
-        this._plaqueBackingMat,
-        nameFaceMat,
-        this._plaqueBackingMat,
-      ]);
-      namePlate.position.set(cx, itemShelfTop + 0.072, 0.255);
-      namePlate.rotation.x = -0.34;
-      this.goodsGroup.add(namePlate);
-
-      // 搁板前唇价签（✦ 5 / 已售）
-      const tagText = sold ? '已售' : `✦ ${price}`;
+      // 名称和售价合并到货架边缘。
+      const tagText = sold ? '已售' : `${item.name}  ✦ ${price}`;
       const tagVariant = sold ? 'sold' : affordable ? 'gold' : 'unaffordable';
-      const plaque = this._createPricePlaque(tagText, tagVariant, 0.38, 0.114);
+      const plaque = this._createPricePlaque(tagText, tagVariant, 0.84, 0.151);
       plaque.position.set(cx, SHOP_SHELF_YS[1], plaqueZ);
       plaque.rotation.x = -0.06;
       this.goodsGroup.add(plaque);
@@ -3305,6 +3274,8 @@ class ShopAlcove {
       this.goodsGroup.add(ring.mesh);
 
       const key = `item:${i}`;
+      plaque.userData.shopEntryKey = key;
+      this._pickMeshes.push(plaque);
       const hitMesh = new THREE.Mesh(itemHitGeo, hitMat);
       hitMesh.position.set(cx, itemShelfTop + 0.33, 0.08);
       hitMesh.userData.shopEntryKey = key;
@@ -3351,7 +3322,7 @@ class ShopAlcove {
 
       const burnText = burnSold ? '本轮已焚毕' : `焚牌 ✦ ${burnPrice}`;
       const burnVariant = burnSold ? 'burnSold' : burnAffordable ? 'burn' : 'unaffordable';
-      const burnPlaque = this._createPricePlaque(burnText, burnVariant, 0.80, 0.122);
+      const burnPlaque = this._createPricePlaque(burnText, burnVariant, 0.84, 0.151);
       burnPlaque.position.set(0, SHOP_SHELF_YS[0], plaqueZ);
       burnPlaque.rotation.x = -0.06;
       this.goodsGroup.add(burnPlaque);
@@ -3362,6 +3333,8 @@ class ShopAlcove {
         this.goodsGroup.add(ring.mesh);
 
         const key = 'burn:0';
+        burnPlaque.userData.shopEntryKey = key;
+        this._pickMeshes.push(burnPlaque);
         const burnHitGeo = this._trackDynGeo(new THREE.BoxGeometry(1.06, 0.68, 0.58));
         const hitMesh = new THREE.Mesh(burnHitGeo, hitMat);
         hitMesh.position.set(0, burnShelfTop + 0.34, 0.10);
@@ -3761,8 +3734,7 @@ class ShopAlcove {
     }
 
     const flicker = 1.0 + Math.sin(elapsed * 7.4) * 0.016 + Math.sin(elapsed * 19.3) * 0.009;
-    const baseSpot = damp(this.spotLight.intensity, this.lightTargetIntensity + this._shopGoldPulse * 10.0, 4.2, dt);
-    this.spotLight.intensity = baseSpot * flicker;
+    this.spotLight.intensity = damp(this.spotLight.intensity, this.lightTargetIntensity * flicker + this._shopGoldPulse * 10.0, 4.2, dt);
     this.frontFillLight.intensity = damp(this.frontFillLight.intensity, this.fillTargetIntensity + this._shopGoldPulse * 2.2, 4.5, dt);
 
     const visRatio = clamp(this.spotLight.intensity / 22.0, 0.14, 1.0);
@@ -3913,7 +3885,6 @@ class ShopAlcove {
   }
 
   dispose() {
-    this._populateToken++;
     for (const task of this._fxTasks) {
       this._cleanupFxTask(task);
     }
@@ -3949,6 +3920,7 @@ export class CGSceneEngine {
 
     this._disposed = false;
     this._running = false;
+    this.paused = false;
     this._rafId = null;
     this._lastTime = 0;
     this._elapsed = 0;
@@ -4094,7 +4066,7 @@ export class CGSceneEngine {
     const baseRad = THREE.MathUtils.degToRad(baseFov);
     const ratio = REF_ASPECT / Math.max(aspect, 0.45);
     const effRad = 2 * Math.atan(Math.tan(baseRad * 0.5) * ratio);
-    const maxFov = aspect < 0.7 ? 85 : 78;
+    const maxFov = aspect < 0.85 ? 112 : 78;
     return clamp(THREE.MathUtils.radToDeg(effRad), baseFov, maxFov);
   }
 
@@ -4463,6 +4435,7 @@ export class CGSceneEngine {
       this._rafId = requestAnimationFrame(tick);
       const rawDt = (now - this._lastTime) * 0.001;
       this._lastTime = now;
+      if (this.paused) return;
       const dt = clamp(rawDt, 0.001, 0.05);
       this._update(dt);
       this.renderer.render(this.scene, this.camera);
@@ -4918,11 +4891,11 @@ export class CGSceneEngine {
       (rawT) => {
         const t = easeOutCubic(rawT);
         this.skull.root.position.lerpVectors(startPos, targetPos, t);
-        this.skull.root.scale.setScalar(lerp(startScale, 1.0, t));
+        this.skull.root.scale.setScalar(lerp(startScale, this.skull.restScale, t));
       },
       () => {
         this.skull.root.position.copy(targetPos);
-        this.skull.root.scale.setScalar(1);
+        this.skull.root.scale.setScalar(this.skull.restScale);
         this.skull.busy = false;
       },
       () => this._skullOpToken === token
@@ -4941,13 +4914,14 @@ export class CGSceneEngine {
 
     const startPos = this.skull.root.position.clone();
     const endPos = this.skull.hiddenPos.clone();
+    const startScale = this.skull.root.scale.x;
 
     return this._runTween(
       0.55,
       (rawT) => {
         const t = easeInCubic(rawT);
         this.skull.root.position.lerpVectors(startPos, endPos, t);
-        this.skull.root.scale.setScalar(lerp(1.0, 0.4, t));
+        this.skull.root.scale.setScalar(lerp(startScale, 0.4, t));
       },
       () => {
         this.skull.root.visible = false;
@@ -4974,7 +4948,7 @@ export class CGSceneEngine {
   // 真实 3D 子步进刚体骨骰系统（DicePhysicsWorld）
   // --------------------------------------------------------------------------
 
-  _createDieEntity(index) {
+  _createDieEntity(index, color = null) {
     const faceSet = createDiceFaceMaterialSet(); // 按 value 1..6 顺序，索引 0..5
     const skullBonePBR = createSkullBonePBRTextures();
 
@@ -5058,6 +5032,7 @@ export class CGSceneEngine {
 
     return {
       index,
+      specialTint: color ? new THREE.Color(color) : null,
       mesh,
       mats,
       aoMesh,
@@ -5213,7 +5188,7 @@ export class CGSceneEngine {
   /**
    * 完整头骨摇骰 + 真实子步进 OBB 物理滚落，返回最终点数数组
    */
-  async rollDice({ count = 6, owner = 'player', speedMult = 1 } = {}) {
+  async rollDice({ count = 6, owner = 'player', speedMult = 1, specialColors = [] } = {}) {
     const diceCount = clamp(Math.trunc(Number(count) || 6), 1, 9);
     const spd = clamp(Number(speedMult) || 1, 0.5, 3);
     const isOpp = owner === 'opponent';
@@ -5230,7 +5205,7 @@ export class CGSceneEngine {
 
     // 创建骰子实体并初始隐藏于头骨内部
     for (let i = 0; i < diceCount; i++) {
-      const d = this._createDieEntity(i);
+      const d = this._createDieEntity(i, specialColors[i - (diceCount - specialColors.length)]);
       d.mesh.visible = false;
       d.settled = false;
       d.locked = false;
@@ -5242,6 +5217,20 @@ export class CGSceneEngine {
     if (this._diceOpToken !== token) return this.getDiceValues();
 
     return this._waitForDicePhysicsSettle(spd, token);
+  }
+
+  // 只把新骰从盅里掷出。原骰保留点数、选中状态与桌面位置。
+  async addSpecialDie(color, speedMult) {
+    const index = this._dice.length;
+    const die = this._createDieEntity(index, color);
+    die.mesh.visible = false;
+    die.settled = false;
+    this._dice.push(die);
+    const token = ++this._diceOpToken;
+    const skullToken = ++this._skullOpToken;
+    this.skull.busy = true;
+    await this._choreographSkullPour([index], false, speedMult, token, skullToken);
+    return this._waitForDicePhysicsSettle(speedMult, token);
   }
 
   /**
@@ -5281,7 +5270,7 @@ export class CGSceneEngine {
     // 1. 将锁定骰子平滑排到安全守位（不挡中央落点），并标记为刚体静态碰撞体
     const parkZ = isOpp ? -1.26 : 1.24;
     const parkStep = 0.62;
-    const parkStartX = -((keptList.length - 1) * parkStep) * 0.5 - 0.35;
+    const parkStartX = -((keptList.length - 1) * parkStep) * 0.5;
     const parkTasks = keptList.map((d, k) => {
       d.locked = true;
       d.settled = true;
@@ -5448,6 +5437,7 @@ export class CGSceneEngine {
       (rawT) => {
         const t = easeOutCubic(rawT);
         this.skull.root.position.lerpVectors(afterPourPos, restPos, t);
+        this.skull.root.scale.setScalar(lerp(1, this.skull.restScale, t));
         this.skull.visual.rotation.set(
           lerp(afterPourRot.x, 0.05, t),
           lerp(afterPourRot.y, endYaw, t),
@@ -5524,15 +5514,16 @@ export class CGSceneEngine {
 
   _waitForDicePhysicsSettle(spd, token) {
     return new Promise((resolve) => {
-      if (this._diceOpToken !== token || this._disposed) {
+      if (this._diceOpToken !== token || this._disposed || !this._dicePhysicsActive) {
         resolve(this.getDiceValues());
         return;
       }
-      this._diceRollResolve = (vals) => {
-        this._pendingResolvers.delete(this._diceRollResolve);
+      const onSettled = (vals) => {
+        this._pendingResolvers.delete(onSettled);
         resolve(vals);
       };
-      this._pendingResolvers.add(this._diceRollResolve);
+      this._diceRollResolve = onSettled;
+      this._pendingResolvers.add(onSettled);
     });
   }
 
@@ -5759,7 +5750,13 @@ export class CGSceneEngine {
         mat.emissive.setHex(emColHex);
         mat.emissiveIntensity = emInt;
         // 第 7 材质为陈年骨色底，其余 6 面为纯白贴图乘法
-        if (m === 6) {
+        if (d.specialTint) {
+          mat.color.copy(d.specialTint).multiplyScalar(tintShade);
+          if (m === 6) {
+            mat.emissive.copy(d.specialTint);
+            mat.emissiveIntensity = (0.45 + emInt) * tintShade;
+          }
+        } else if (m === 6) {
           mat.color.setRGB(0.79 * tintShade, 0.72 * tintShade, 0.58 * tintShade);
         } else {
           mat.color.setRGB(tintShade, tintShade, tintShade);
@@ -6074,8 +6071,9 @@ export class CGSceneEngine {
    * 落地后极轻微水平去重（保证静止状态下绝无两颗骰子相互穿模）
    */
   _resolveFinalFlatOverlaps() {
-    const minSep = DIE_SIZE * 1.14;
-    for (let iter = 0; iter < 5; iter++) {
+    // 斜视下前后间距会缩短。沿纵深多留一点位置，避免加骰后挡住后排点数。
+    const minSep = DIE_SIZE * 1.2;
+    for (let iter = 0; iter < 8; iter++) {
       for (let i = 0; i < this._dice.length; i++) {
         const a = this._dice[i];
         if (!a.mesh.visible) continue;
@@ -6084,14 +6082,14 @@ export class CGSceneEngine {
           if (!b.mesh.visible) continue;
           let dx = b.pos.x - a.pos.x;
           let dz = b.pos.z - a.pos.z;
-          let dist = Math.hypot(dx, dz);
+          let dist = Math.hypot(dx, dz * 0.64);
           if (dist < minSep) {
             if (dist < 1e-4) {
-              dx = 1;
+              dx = 0.0001;
               dz = 0;
-              dist = 1;
+              dist = dx;
             }
-            const push = (minSep - dist) * 0.52;
+            const push = (minSep - dist) * (a.locked || b.locked ? 1 : 0.5);
             const ux = dx / dist;
             const uz = dz / dist;
             if (!a.locked) {
@@ -6871,7 +6869,7 @@ export class CGSceneEngine {
   // --------------------------------------------------------------------------
 
   /**
-   * 动态刷新三层 3D 实体货架陈列（上层塔罗牌 / 中层 6 种程序化禁忌器 / 下层黑焰焚牌炉）
+   * 动态刷新三层 3D 实体货架陈列（上层塔罗牌 / 中层程序化禁忌器 / 下层黑焰焚牌炉）
    * @param {object} stock - generateShopStock 生成的商店库存
    * @param {object} [state] - { gold, itemSlotsFull }
    */

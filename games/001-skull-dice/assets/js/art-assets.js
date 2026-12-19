@@ -2249,6 +2249,63 @@ function drawTarotBackdropAura(ctx, w, h, kind, state) {
   ctx.restore();
 }
 
+// 新牌采用同一圈黄铜刻度，中央分别刻出与触发条件对应的徽记。
+const SEAL_PATHS = {
+  bone_pairs: 'M0 98Q-109 102 -123 -14Q-42 -1 0 98Q42 -1 123 -14Q109 102 0 98M0 68Q-82 0 0 -116Q82 0 0 68Z',
+  first_light: 'M-116 40H116M-80 40A80 80 0 0 1 80 40M-76 70H76M-35 96H35M0 -64V-126M-66 -42L-104 -93M66 -42L104 -93',
+  seven_bond: 'M0 -127L124 28L-96 78L54 -112V112L-124 -28L96 -78L0 127L-96 -78L124 -28L-54 112V-112L96 78L-124 28Z',
+  echo_bell: 'M-85 59Q-58 42 -58 -22A58 58 0 0 1 58 -22Q58 42 85 59ZM-24 75Q0 116 24 75M-86 -74Q-138 -21 -95 31M86 -74Q138 -21 95 31',
+  lone_star: 'M0 -137L22 -28L105 -68L38 0L105 68L22 28L0 137L-22 28L-105 68L-38 0L-105 -68L-22 -28Z',
+  rose_window: 'M0 -125Q95 -40 0 0Q-95 -40 0 -125M0 125Q95 40 0 0Q-95 40 0 125M125 0Q40 95 0 0Q40 -95 125 0M-125 0Q-40 95 0 0Q-40 -95 -125 0',
+  dying_wick: 'M-40 80V-18L4 -8L40 -18V80M-78 82H78M-42 106H42M0 -16Q-32 -63 16 -89Q41 -103 25 -126M45 -51L73 -78',
+  empty_seat: 'M-86 115L-72 -13L-85 -96L0 -122L85 -96L72 -13L86 115M-78 26H78L64 -18H-64L-78 26M-22 -69H22',
+  silent_bell: 'M-85 59Q-58 42 -58 -22A58 58 0 0 1 58 -22Q58 42 85 59ZM-24 75Q0 116 24 75M-101 100L101 -100M-101 -100L101 100',
+  red_thorn: 'M-112 106L91 -103L63 -18L132 -30M112 106L-91 -103L-63 -18L-132 -30M0 130L-22 87H22Z',
+  twin_shadow: 'M-123 -51Q-52 -125 52 -51Q-52 28 -123 -51ZM123 51Q52 125 -52 51Q52 -28 123 51Z',
+  broken_crown: 'M-70 62L-116 -65L-43 -22L0 -105L43 -22L116 -65L70 62ZM-70 88H70M25 -115L-24 6L11 -1L-24 115',
+  heavy_toll: 'M-122 23L-68 75H68L122 23ZM0 20V-116L74 -6H0L-74 -6L0 -83M-116 101Q-56 84 0 101T116 101',
+  eclipse: 'M-20 -109A112 112 0 1 0 105 41A97 97 0 0 1 -20 -109ZM60 -98V-2M12 -50H108',
+};
+
+function drawSeal(ctx, motif, kind, x, y) {
+  const glow = kind === 'buff' ? '#81f6ab' : '#ff583d';
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = '#bc965a';
+  for (const radius of [147, 158]) {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.lineWidth = radius === 147 ? 4 : 2;
+    ctx.stroke();
+  }
+  for (let i = 0; i < 36; i++) {
+    ctx.rotate(Math.PI / 18);
+    ctx.fillStyle = '#e9c986';
+    ctx.fillRect(-2, 159, 4, i % 3 === 0 ? 18 : 7);
+    if (i % 9 === 0) drawFourPointStar(ctx, 0, 183, 16, 6, glow);
+  }
+  const path = new Path2D(SEAL_PATHS[motif]);
+  ctx.shadowColor = glow;
+  ctx.shadowBlur = 22;
+  ctx.strokeStyle = glow;
+  ctx.lineWidth = 10;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.stroke(path);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#fff0b9';
+  ctx.lineWidth = 3;
+  ctx.stroke(path);
+  if (motif === 'red_thorn') drawEtchedIsoDie(ctx, 0, -4, 74, { topVal: 4, glowColor: glow });
+  if (motif === 'bone_pairs') {
+    for (const dir of [-1, 1]) drawEtchedIsoDie(ctx, dir * 53, -12, 49, { topVal: 2, glowColor: glow });
+  }
+  if (motif === 'twin_shadow') {
+    for (const dir of [-1, 1]) drawFourPointStar(ctx, 40 * dir, 51 * dir, 32, 14, glow);
+  }
+  ctx.restore();
+}
+
 function drawMotif(ctx, motif, kind, w, h, state) {
   const cx = w * 0.5;
   const cy = h * 0.5;
@@ -2256,6 +2313,7 @@ function drawMotif(ctx, motif, kind, w, h, state) {
   const glowRed = '#ff4d3b';
   const goldBright = '#edd08a';
 
+  if (SEAL_PATHS[motif]) return drawSeal(ctx, motif, kind, cx, cy);
   switch (motif) {
     // ------------------------------------------------------------------------
     // BUFF MOTIFS (10)
@@ -3651,7 +3709,6 @@ function drawItemMedallionBase(ctx, size, accentColor) {
 
 /**
  * Generates a cached 160x160 antique bronze etched icon data URL for each active item.
- * Covers all 6 iconMotif keys: peep_mirror, nudge_pip, loaded_six, curse_pass, force_reroll, extra_skull.
  *
  * @param {string} iconMotif
  * @returns {string}
@@ -3680,6 +3737,27 @@ export function getItemEmblemDataURL(iconMotif) {
 
   ctx.save();
   switch (key) {
+    case 'red_ink':
+    case 'reverse_seal':
+    case 'gilded_die':
+    case 'frost_die': {
+      const palette = {
+        red_ink: ['#ff6451', '#ffe2c6', 4],
+        reverse_seal: ['#bba2ff', '#e5dbff', 3],
+        gilded_die: ['#ffb536', '#fff29c', 6],
+        frost_die: ['#68dfff', '#cfffff', 1],
+      };
+      const [glowColor, tint, topVal] = palette[key];
+      drawEtchedIsoDie(ctx, cx, cy, 39, { topVal, tint, glowColor, shadeLeft: glowColor, shadeRight: '#62524c' });
+      for (const dir of [-1, 1]) {
+        if (key === 'reverse_seal') {
+          drawTarotArrow(ctx, cx + dir * 44, cy, 44, dir > 0, tint, glowColor);
+        } else {
+          drawFourPointStar(ctx, cx + dir * 34, cy - dir * 31, 14, 5, glowColor, tint);
+        }
+      }
+      break;
+    }
     case 'peep_mirror': {
       // Cracked ornate bronze hand-mirror with glowing peering pupil
       ctx.translate(cx, cy - 6);

@@ -258,6 +258,7 @@ export class GameUI {
       </div>
 
       <div class="hud-tr">
+        <button type="button" class="brass-btn brass-btn--sm util-btn" data-util="pool">牌池</button>
         <button type="button" class="brass-btn brass-btn--sm util-btn" data-util="rules">
           <span>规则图鉴</span>
           <span class="util-btn__key">[R]</span>
@@ -312,6 +313,8 @@ export class GameUI {
       </div>
     `;
     this.root.appendChild(this.hudLayer);
+    this.poolButton = this.hudLayer.querySelector('[data-util="pool"]');
+    this.poolButton.addEventListener('click', () => this.onOpenPool?.());
 
     // Cache HUD refs
     this._hudEls = {
@@ -568,6 +571,13 @@ export class GameUI {
   // Title Screen
   // ==========================================================================
 
+  setPoolName(name) {
+    this.poolName = name;
+    this.poolButton.title = `塔罗牌池 · ${name}`;
+    const label = this.titleEl?.querySelector('[data-pool-name]');
+    if (label) label.textContent = name;
+  }
+
   showTitle(onStart) {
     this.hideTitle();
     this.hudLayer.classList.add('is-dimmed');
@@ -582,13 +592,16 @@ export class GameUI {
       </div>
       <div class="title-footer">
         <div class="title-prompt">按 任 意 键 入 局</div>
+        <button type="button" class="brass-btn title-pool" data-util="pool">塔罗牌池 · <span data-pool-name></span></button>
         <div class="title-subhint">点击画面或按任意键以入席 · 按 [R] 随时查阅牌型</div>
       </div>
     `;
 
+    const poolButton = el.querySelector('[data-util="pool"]');
+    poolButton.addEventListener('click', () => this.onOpenPool?.());
     let triggered = false;
     const enter = (evt) => {
-      if (triggered) return;
+      if (triggered || (evt?.target instanceof Node && poolButton.contains(evt.target))) return;
       if (evt?.type === 'keydown') {
         const ignore = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'];
         if (ignore.includes(evt.key)) return;
@@ -605,6 +618,7 @@ export class GameUI {
     window.addEventListener('keydown', this._titleKeyHandler);
 
     this.titleEl = el;
+    this.setPoolName(this.poolName);
     this.root.appendChild(el);
   }
 
@@ -1134,7 +1148,7 @@ export class GameUI {
 
     if (target > 0) {
       if (playerScore > target) {
-        this._hudEls.targetNote.textContent = `领先 +${playerScore - target}`;
+        this._hudEls.targetNote.textContent = `/ ${target} · 赏 ×${state.reward?.multiplier ?? 1}`;
       } else if (playerScore === target) {
         this._hudEls.targetNote.textContent = `平分 · 需超 ${target}`;
       } else {
@@ -1581,6 +1595,7 @@ export class GameUI {
   showDiceActionBar({
     pattern = null,
     selectedCount = 0,
+    specialHints = [],
     canScore = false,
     canReroll = false,
     handsLeft = 0,
@@ -1603,6 +1618,7 @@ export class GameUI {
       readoutHtml = `
         <span class="dice-pattern-name${isZY ? ' is-zhuangyuan' : ''}">${zyTag}${escapeHtml(pattern.name)}</span>
         <span class="dice-pattern-score mono-num">· 基础 ${chipsVal} 分</span>
+        ${specialHints.length ? `<span class="die-bonus">${escapeHtml(specialHints.join(' · '))}</span>` : ''}
       `;
     } else {
       const lastHint = handsLeft === 1 ? ' · 本轮最后一手' : '';
@@ -1623,7 +1639,7 @@ export class GameUI {
             <span class="btn-badge">${Math.max(0, Math.trunc(rerollsLeft))}</span>
           </button>
           <button type="button" class="brass-btn brass-btn--primary" data-act="score" ${scoreDisabled ? 'disabled' : ''}>
-            <span>确认结算</span>
+            <span>${handsLeft === 1 ? '最后出分' : '确认出分'}</span>
             <span class="btn-badge">${Math.max(0, Math.trunc(handsLeft))}手</span>
           </button>
           <div class="split-select-group">
@@ -1961,7 +1977,7 @@ export class GameUI {
           <div class="modal-header">
             <div class="modal-title-group">
               <div class="modal-title">博 饼 诡 局 · 牌 型 图 鉴</div>
-              <div class="modal-subtitle">红四为尊，六骰成阵 · 最终得分 =（牌型基础分 ± 塔罗加减）× 塔罗倍率</div>
+              <div class="modal-subtitle">红四为尊 · 单手得分 =（牌型基础分 ± 骰子与塔罗修正）× 最终倍率</div>
             </div>
             <button type="button" class="brass-btn brass-btn--sm" data-act="closeRules">关闭 [ESC]</button>
           </div>
@@ -1985,8 +2001,8 @@ export class GameUI {
           </div>
 
           <div class="rules-footnote">
-            <span>◆ 任选 1~6 颗骰子即可结算，高分牌型优先判定；未选骰子可留作重掷或触发「贪婪天平」。</span>
-            <span>◆ 胜满 3 轮进入暗室商店</span>
+            <span>◆ 任选至少 1 颗出分。金骰加点数 ×8 的基础分，冰骰加 1.5 倍率。</span>
+            <span>◆ 打完全部手数，超过对手得 7 筹码。达到 2 倍得 14，3 倍得 21，以此类推。连胜三轮进商店。</span>
           </div>
         </div>
       </div>
@@ -2036,6 +2052,8 @@ export class GameUI {
     burnActive = false,
     burnPrice = 5,
     onCancelBurn = null,
+    rerollPrice = 0,
+    onRestock = null,
     onLeave = null,
   } = {}) {
     const wasOpen = Boolean(this.shopChromeEl);
@@ -2082,6 +2100,7 @@ export class GameUI {
         </div>
 
         <div class="shop-leave-anchor">
+          <button type="button" class="brass-btn shop-leave-btn" data-shop="restock" title="更换塔罗和道具，焚牌次数不变"></button>
           <button type="button" class="brass-btn brass-btn--primary shop-leave-btn" data-shop="leave">
             <span class="shop-leave-btn__glyph" aria-hidden="true">❖</span>
             <span>返回牌桌</span>
@@ -2105,6 +2124,7 @@ export class GameUI {
       this._shopEls = {
         header: chrome.querySelector('[data-shop="header"]'),
         hint: chrome.querySelector('[data-shop="hint"]'),
+        restock: chrome.querySelector('[data-shop="restock"]'),
         leaveBtn,
       };
       this.root.appendChild(chrome);
@@ -2119,6 +2139,11 @@ export class GameUI {
 
     this._shopEls.header.classList.toggle('is-burning', isBurn);
     this._shopEls.hint.textContent = hintText;
+    const { restock } = this._shopEls;
+    restock.hidden = !onRestock;
+    restock.disabled = isBurn || gold < rerollPrice;
+    restock.textContent = `换货 ✦ ${rerollPrice}`;
+    restock.onclick = onRestock;
 
     // Keep ESC binding alive if burnActive is enabled via showShopChrome alone
     this._syncBurnEscBinding(isBurn || this._burnCardMode);
@@ -2174,6 +2199,9 @@ export class GameUI {
     playerScore = 0,
     opponentScore = 0,
     rewardGold = 0,
+    baseGold = 0,
+    bonusGold = 0,
+    multiplier = 1,
     isCycleComplete = false,
     ante = 1,
     onContinue = null,
@@ -2212,7 +2240,7 @@ export class GameUI {
 
           ${
             won && Number(rewardGold) > 0
-              ? `<div class="result-reward"><span>胜局赏筹</span><strong class="mono-num">+ ✦ ${Math.trunc(rewardGold)}</strong></div>`
+              ? `<div class="result-reward"><span>${bonusGold ? `达 ${multiplier} 倍 · 基础 ${baseGold} + 超额 ${bonusGold} =` : '胜局赏筹'}</span><strong class="mono-num">✦ ${Math.trunc(rewardGold)}</strong></div>`
               : ''
           }
 
