@@ -1,0 +1,2545 @@
+/* ==========================================================================
+   怒下头骨 (SKULL DICE) — Diegetic Occult Tabletop UI Stylesheet
+   Strict Aesthetic Law: NO modern rounded web buttons. Chamfered antique brass,
+   etched double borders, dark charcoal parchment, serif typography, CRT vignette.
+   ========================================================================== */
+
+:root {
+  --void: #050404;
+  --ink: #0a0908;
+  --plate-dark: rgba(10, 9, 8, 0.86);
+  --plate-deep: rgba(14, 12, 10, 0.93);
+  --plate-hover: rgba(24, 20, 15, 0.94);
+
+  --brass-dark: #4c3b22;
+  --brass: #8c7248;
+  --brass-bright: #c8a76b;
+  --brass-pale: #ecd7a8;
+
+  --bone: #eee7d8;
+  --bone-soft: #d5cbb6;
+  --bone-muted: #b0a48e;
+
+  --emerald: #57b887;
+  --emerald-bright: #83e0b0;
+  --emerald-bg: rgba(25, 58, 42, 0.34);
+
+  --crimson: #c43b37;
+  --crimson-bright: #ef5e52;
+  --crimson-bg: rgba(74, 20, 18, 0.38);
+
+  --chips-blue: #6aa4cc;
+  --chips-bright: #98ccf0;
+  --chips-bg: rgba(22, 43, 59, 0.48);
+
+  --gold-hot: #f3c867;
+  --gold-glow: rgba(243, 200, 103, 0.45);
+
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, monospace;
+
+  --chamfer-xs: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+  --chamfer-sm: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  --chamfer-md: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  --chamfer-lg: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  background: var(--void);
+  color: var(--bone);
+  font-family: var(--font-serif);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+canvas,
+#webgl-stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  display: block;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  border: none;
+  outline: none;
+  background: none;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 1px solid var(--brass-pale);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Root Container & Pointer-Events Discipline
+   ========================================================================== */
+
+#ui-root,
+.ui-root {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ui-root.is-shaking-sm {
+  animation: uiShakeSm 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.ui-root.is-shaking-lg {
+  animation: uiShakeLg 0.52s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   CRT Film Overlay & Transient Screen Flash
+   ========================================================================== */
+
+.crt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.16) 3px,
+      rgba(0, 0, 0, 0.16) 4px
+    ),
+    radial-gradient(
+      ellipse at 50% 48%,
+      rgba(0, 0, 0, 0) 46%,
+      rgba(5, 4, 3, 0.34) 76%,
+      rgba(2, 2, 2, 0.78) 100%
+    );
+}
+
+.crt-overlay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.045;
+  background-image:
+    repeating-radial-gradient(
+      circle at 18% 32%,
+      rgba(232, 224, 207, 0.45) 0px,
+      transparent 1px,
+      transparent 4px
+    );
+  mix-blend-mode: overlay;
+}
+
+.screen-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 86;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: screen;
+  transition: opacity 0.42s ease-out;
+}
+
+/* ==========================================================================
+   Core Diegetic Chamfered Brass Components (Reusable Primitives)
+   ========================================================================== */
+
+.brass-panel {
+  position: relative;
+  isolation: isolate;
+  clip-path: var(--chamfer-md);
+  background: linear-gradient(
+    145deg,
+    var(--brass-bright) 0%,
+    var(--brass) 40%,
+    var(--brass-dark) 78%,
+    var(--brass) 100%
+  );
+  padding: 1.5px;
+}
+
+.brass-panel__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  clip-path: var(--chamfer-md);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(200, 167, 107, 0.07), transparent 65%),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 245, 225, 0.014) 0px,
+      rgba(255, 245, 225, 0.014) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    var(--plate-dark);
+  box-shadow: inset 0 0 0 1px rgba(140, 114, 72, 0.2);
+}
+
+.brass-panel__inner::after {
+  content: "";
+  position: absolute;
+  inset: 3.5px;
+  pointer-events: none;
+  border: 1px solid rgba(200, 167, 107, 0.16);
+}
+
+.brass-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 18px;
+  min-height: 36px;
+  clip-path: var(--chamfer-md);
+  background: linear-gradient(
+    150deg,
+    var(--brass-bright) 0%,
+    var(--brass) 45%,
+    var(--brass-dark) 82%,
+    var(--brass-bright) 100%
+  );
+  color: var(--bone);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  pointer-events: auto;
+  transition: transform 0.14s ease, filter 0.18s ease, opacity 0.18s ease;
+}
+
+.brass-btn::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  z-index: -2;
+  clip-path: var(--chamfer-md);
+  background:
+    linear-gradient(180deg, rgba(35, 28, 20, 0.94) 0%, rgba(12, 10, 8, 0.96) 52%, rgba(20, 16, 12, 0.94) 100%);
+  transition: background 0.18s ease;
+}
+
+.brass-btn::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  border: 1px solid rgba(200, 167, 107, 0.25);
+  pointer-events: none;
+  transition: border-color 0.18s ease;
+}
+
+.brass-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.14) drop-shadow(0 0 8px rgba(200, 167, 107, 0.28));
+}
+
+.brass-btn:hover:not(:disabled)::before {
+  background:
+    linear-gradient(180deg, rgba(50, 40, 26, 0.95) 0%, rgba(18, 14, 10, 0.96) 55%, rgba(30, 23, 15, 0.95) 100%);
+}
+
+.brass-btn:hover:not(:disabled)::after {
+  border-color: rgba(236, 215, 168, 0.55);
+}
+
+.brass-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.brass-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+}
+
+.brass-btn--primary {
+  background: linear-gradient(
+    145deg,
+    var(--brass-pale) 0%,
+    var(--brass-bright) 38%,
+    #7e5826 78%,
+    var(--brass-pale) 100%
+  );
+  color: #f6e7c5;
+}
+
+.brass-btn--primary::before {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(200, 167, 107, 0.22), transparent 70%),
+    linear-gradient(180deg, rgba(46, 32, 18, 0.95) 0%, rgba(18, 12, 9, 0.97) 60%, rgba(32, 20, 13, 0.95) 100%);
+}
+
+.brass-btn--crimson {
+  background: linear-gradient(145deg, #e57a70 0%, var(--crimson) 45%, #5c1917 85%, #d65b53 100%);
+  color: #fce5df;
+}
+
+.brass-btn--crimson::before {
+  background: linear-gradient(180deg, rgba(58, 18, 16, 0.94) 0%, rgba(20, 9, 9, 0.96) 65%, rgba(38, 13, 12, 0.94) 100%);
+}
+
+.brass-btn--emerald {
+  background: linear-gradient(145deg, var(--emerald-bright) 0%, var(--emerald) 48%, #265940 86%, var(--emerald) 100%);
+  color: #e4f8ee;
+}
+
+.brass-btn--emerald::before {
+  background: linear-gradient(180deg, rgba(19, 46, 33, 0.94) 0%, rgba(9, 19, 14, 0.96) 65%, rgba(14, 34, 24, 0.94) 100%);
+}
+
+.brass-btn--sm {
+  min-height: 30px;
+  padding: 5px 12px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  clip-path: var(--chamfer-sm);
+}
+
+.brass-btn--sm::before {
+  clip-path: var(--chamfer-sm);
+}
+
+.brass-btn--sm::after {
+  inset: 3px;
+}
+
+.mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   1. Title Screen Overlay (Lets Dim 3D Chandelier & Table Breathe Through)
+   ========================================================================== */
+
+.title-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(36px, 7vh, 72px) 24px clamp(40px, 8vh, 76px);
+  pointer-events: auto;
+  cursor: pointer;
+  background:
+    radial-gradient(
+      ellipse 48% 44% at 50% 52%,
+      rgba(6, 5, 4, 0.04) 0%,
+      rgba(6, 5, 4, 0.42) 58%,
+      rgba(3, 2, 2, 0.86) 100%
+    );
+  transition: opacity 0.7s ease, visibility 0.7s ease;
+}
+
+.title-overlay.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+
+.title-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--brass-bright);
+  font-size: 11px;
+  letter-spacing: 0.42em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.title-eyebrow::before,
+.title-eyebrow::after {
+  content: "";
+  width: clamp(32px, 6vw, 72px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass), transparent);
+}
+
+.title-main {
+  font-size: clamp(44px, 7vw, 82px);
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  line-height: 1.15;
+  background: linear-gradient(
+    180deg,
+    #f6ebd2 0%,
+    #d8b878 46%,
+    #8f6e3d 84%,
+    #c7a568 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 26px rgba(200, 167, 107, 0.16));
+}
+
+.title-tagline {
+  color: var(--bone-soft);
+  font-size: clamp(12px, 1.4vw, 15px);
+  letter-spacing: 0.45em;
+  text-indent: 0.45em;
+  opacity: 0.78;
+}
+
+.title-footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.title-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 26px;
+  color: var(--brass-pale);
+  font-size: clamp(14px, 1.6vw, 18px);
+  letter-spacing: 0.55em;
+  text-indent: 0.55em;
+  border-top: 1px solid rgba(200, 167, 107, 0.36);
+  border-bottom: 1px solid rgba(200, 167, 107, 0.36);
+  background: linear-gradient(90deg, transparent, rgba(16, 13, 10, 0.76) 22%, rgba(16, 13, 10, 0.76) 78%, transparent);
+  animation: occultBreath 2.6s ease-in-out infinite;
+}
+
+.title-subhint {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: var(--bone-muted);
+  opacity: 0.72;
+}
+
+/* ==========================================================================
+   2. Eyes Side Diegetic Plaque (Near Opponent 👀 in Upper Dark Zone)
+   ========================================================================== */
+
+.eyes-plaque-anchor {
+  position: fixed;
+  top: clamp(118px, 21vh, 198px);
+  left: clamp(54%, 57vw, 60%);
+  z-index: 42;
+  pointer-events: none;
+  animation: plaqueFloat 3.4s ease-in-out infinite;
+}
+
+.eyes-plaque {
+  position: relative;
+  isolation: isolate;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 22px 10px 18px;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  background: linear-gradient(135deg, var(--brass-pale) 0%, var(--brass) 45%, #4a371e 80%, var(--brass-bright) 100%);
+  color: var(--brass-pale);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.92)) drop-shadow(0 0 14px rgba(200, 167, 107, 0.22));
+  transition: transform 0.16s ease, filter 0.2s ease;
+  animation: plaqueReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.eyes-plaque::before {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  z-index: -2;
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px), calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+  background:
+    radial-gradient(ellipse at 20% 50%, rgba(200, 167, 107, 0.16), transparent 65%),
+    linear-gradient(160deg, rgba(24, 19, 14, 0.94), rgba(9, 8, 7, 0.96));
+}
+
+.eyes-plaque::after {
+  content: "";
+  position: absolute;
+  inset: 4.5px;
+  z-index: -1;
+  border: 1px solid rgba(200, 167, 107, 0.34);
+  pointer-events: none;
+}
+
+.eyes-plaque__glyph {
+  font-size: 11px;
+  color: var(--brass-bright);
+  opacity: 0.9;
+  animation: occultBreath 2.1s ease-in-out infinite;
+}
+
+.eyes-plaque:hover {
+  transform: translateY(-2px) scale(1.03);
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.95)) drop-shadow(0 0 20px rgba(236, 215, 168, 0.42));
+}
+
+.eyes-plaque:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* Etched pointer whisker connecting toward the eyes in the dark */
+.eyes-plaque-whisker {
+  position: absolute;
+  left: -34px;
+  top: 50%;
+  width: 34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass-bright));
+  pointer-events: none;
+}
+
+.eyes-plaque-whisker::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2.5px;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  border: 1px solid var(--brass-bright);
+  background: var(--ink);
+}
+
+/* ==========================================================================
+   3. Four-Corner Compact HUD (Never Obstructs Central 3D Tabletop)
+   ========================================================================== */
+
+.hud-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.hud-layer.is-dimmed {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Shop Mode: Keep Top-Left Gold, Bottom-Left Tarot Tray & Bottom-Right Relics prominent,
+   while hiding round-only score gauges so 3D shelves enjoy maximum breathing room */
+.ui-root.is-shop-mode .opp-score-plate,
+.ui-root.is-shop-mode .player-score-plate {
+  display: none;
+}
+
+.ui-root.is-shop-mode .hud-gold-plate {
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 12px rgba(243, 200, 103, 0.28));
+}
+
+.ui-root.is-shop-mode .hud-bl {
+  max-width: min(380px, 42vw);
+}
+
+/* --- Top-Left: Round, Chips, Opponent Score, Opponent Tarot Tray --- */
+.hud-tl {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(310px, 34vw);
+}
+
+.hud-meta-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.hud-round-plate {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
+}
+
+.hud-round-plate .brass-panel__inner {
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
+  color: var(--bone);
+  white-space: nowrap;
+}
+
+.hud-round-plate__dot {
+  color: var(--brass-bright);
+  font-size: 10px;
+}
+
+.hud-gold-plate {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.8));
+}
+
+.hud-gold-plate .brass-panel__inner {
+  padding: 6px 13px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gold-hot);
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hud-gold-plate.is-bumping {
+  animation: scorePopSm 0.34s ease both;
+}
+
+.opp-score-plate {
+  min-width: 196px;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.84));
+}
+
+.opp-score-plate .brass-panel__inner {
+  padding: 7px 14px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.opp-score-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--bone-soft);
+}
+
+.opp-eyes-mark {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.opp-eyes-mark i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  background: #f1ead8;
+  box-shadow: 0 0 6px rgba(241, 234, 216, 0.85);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+.opp-score-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #e9c9c2;
+  text-shadow: 0 0 10px rgba(196, 59, 55, 0.35);
+}
+
+.opp-score-plate.is-bumping .opp-score-value {
+  animation: scorePopSm 0.36s ease both;
+}
+
+/* --- Top-Right: Compact Antique Brass Utility Plaques --- */
+.hud-tr {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.util-btn {
+  padding: 6px 11px;
+  min-height: 31px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--bone-soft);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78));
+}
+
+.util-btn.is-active {
+  color: var(--gold-hot);
+}
+
+.util-btn.is-active::after {
+  border-color: rgba(243, 200, 103, 0.52);
+}
+
+.util-btn.is-muted {
+  color: var(--bone-muted);
+}
+
+.util-btn__key {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--brass-bright);
+  opacity: 0.85;
+}
+
+/* --- Bottom-Left: Player Card Tray + Score Progress + Hands/Rerolls --- */
+.hud-bl {
+  position: absolute;
+  bottom: 14px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(330px, 36vw);
+}
+
+.player-score-plate {
+  min-width: 248px;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.88));
+}
+
+.player-score-plate .brass-panel__inner {
+  padding: 9px 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.player-score-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.player-score-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--brass-pale);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
+}
+
+.player-score-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.player-score-now {
+  display: inline-block;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--bone);
+  line-height: 1;
+  text-shadow: 0 0 12px rgba(200, 167, 107, 0.28);
+}
+
+.player-score-now.is-bumping {
+  animation: scorePopSm 0.36s ease both;
+}
+
+.player-score-now.is-leading {
+  color: var(--emerald-bright);
+  text-shadow: 0 0 12px rgba(87, 184, 135, 0.4);
+}
+
+.player-score-target {
+  font-size: 12px;
+  color: #cbbda4;
+}
+
+.score-gauge {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(140, 114, 72, 0.35);
+  overflow: hidden;
+}
+
+.score-gauge__fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--brass), var(--gold-hot));
+  transition: width 0.42s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+}
+
+.score-gauge__fill.is-leading {
+  background: linear-gradient(90deg, var(--emerald), var(--emerald-bright));
+  box-shadow: 0 0 10px rgba(87, 184, 135, 0.55);
+}
+
+.player-resources {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.res-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 9px;
+  background: rgba(4, 4, 3, 0.65);
+  border: 1px solid rgba(140, 114, 72, 0.32);
+  clip-path: var(--chamfer-xs);
+}
+
+.res-slot__label {
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--bone-soft);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.res-slot__val {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brass-pale);
+}
+
+.res-slot__val--hands {
+  color: var(--chips-bright);
+}
+
+.res-slot__val--rerolls {
+  color: var(--crimson-bright);
+}
+
+.res-slot__val.is-empty {
+  color: #5b5349;
+}
+
+/* --- Miniature Held Tarot Card Trays (Player & Opponent) --- */
+.card-tray-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.card-tray-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  color: #ffd7cf;
+  background: rgba(68, 17, 15, 0.92);
+  border: 1px solid var(--crimson-bright);
+  clip-path: var(--chamfer-xs);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.85);
+  animation: occultBreath 1.4s ease-in-out infinite;
+}
+
+.card-tray-banner--burn {
+  padding: 5px 8px 5px 11px;
+  gap: 10px;
+  background:
+    linear-gradient(90deg, rgba(84, 20, 14, 0.94) 0%, rgba(44, 12, 11, 0.94) 70%, rgba(64, 17, 13, 0.94) 100%);
+  border: 1px solid rgba(243, 126, 86, 0.82);
+  box-shadow:
+    inset 0 0 0 1px rgba(243, 200, 103, 0.18),
+    0 6px 18px rgba(0, 0, 0, 0.92),
+    0 0 16px rgba(217, 70, 47, 0.34);
+  animation: burnBannerGlow 1.75s ease-in-out infinite;
+}
+
+.card-tray-banner__text {
+  color: #ffe3d4;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.card-tray-banner__cancel {
+  min-height: 24px;
+  padding: 2px 10px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.card-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.card-tray--burn-mode {
+  padding: 5px 6px;
+  background: rgba(42, 11, 10, 0.42);
+  border: 1px solid rgba(224, 82, 58, 0.38);
+  clip-path: var(--chamfer-xs);
+  box-shadow: inset 0 0 14px rgba(196, 59, 55, 0.22);
+}
+
+.card-tray--empty {
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: rgba(218, 208, 188, 0.78);
+  padding: 3px 8px;
+  background: rgba(10, 9, 8, 0.48);
+  border-left: 1.5px solid rgba(200, 167, 107, 0.42);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.94);
+}
+
+.mini-tarot {
+  position: relative;
+  width: 38px;
+  height: 54px;
+  padding: 1.5px;
+  clip-path: var(--chamfer-xs);
+  background: linear-gradient(145deg, var(--brass-bright), var(--brass-dark));
+  pointer-events: auto;
+  cursor: default;
+  filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.85));
+  transition: transform 0.16s ease, filter 0.18s ease, opacity 0.18s ease;
+}
+
+.mini-tarot--buff {
+  background: linear-gradient(145deg, var(--emerald-bright), var(--emerald) 55%, #1e4b35);
+}
+
+.mini-tarot--debuff {
+  background: linear-gradient(145deg, var(--crimson-bright), var(--crimson) 55%, #551615);
+}
+
+.mini-tarot__face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  clip-path: var(--chamfer-xs);
+  background: #120f0d;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-tarot__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mini-tarot__fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+  text-align: center;
+  gap: 2px;
+}
+
+.mini-tarot__sigil {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.mini-tarot__short {
+  font-size: 9px;
+  line-height: 1.1;
+  color: var(--bone);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-tarot:hover {
+  transform: translateY(-4px) scale(1.08);
+  z-index: 4;
+}
+
+.mini-tarot--buff:hover {
+  filter: drop-shadow(0 0 10px rgba(87, 184, 135, 0.55));
+}
+
+.mini-tarot--debuff:hover {
+  filter: drop-shadow(0 0 10px rgba(239, 94, 82, 0.6));
+}
+
+/* Pick Debuff Mode (移祸江东) */
+.mini-tarot.is-dimmed {
+  opacity: 0.28;
+  filter: grayscale(0.75);
+}
+
+.mini-tarot.is-pickable-debuff {
+  cursor: pointer;
+  animation: debuffPickPulse 1.15s ease-in-out infinite;
+}
+
+.mini-tarot.is-pickable-debuff:hover {
+  transform: translateY(-7px) scale(1.14);
+}
+
+/* Burn Altar Mode (Shelf 3: Any Held Card Burnable, Debuffs Prioritized with Crimson Flame Rim) */
+.mini-tarot.is-burnable {
+  cursor: pointer;
+  background: linear-gradient(145deg, #f39570, var(--crimson-bright) 52%, #5c1614);
+  animation: burnCardPulse 1.4s ease-in-out infinite;
+}
+
+.mini-tarot.is-burnable:hover {
+  transform: translateY(-7px) scale(1.15);
+  filter: drop-shadow(0 0 14px rgba(255, 126, 74, 0.85));
+  z-index: 6;
+}
+
+.mini-tarot.is-burnable-debuff {
+  background: linear-gradient(145deg, #ffd18b, #f05a42 48%, #6d1412);
+  animation: burnDebuffPulse 1.08s ease-in-out infinite;
+}
+
+.mini-tarot__burn-mark {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  font-size: 8.5px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #ffe8d2;
+  background: rgba(138, 22, 18, 0.94);
+  border: 1px solid rgba(243, 200, 103, 0.65);
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+}
+
+/* --- Bottom-Right: Forbidden Relics (Active Items, max 3 slots) --- */
+.hud-br {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.item-tray-caption {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: var(--brass-pale);
+  opacity: 0.9;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.96), 0 0 12px rgba(0, 0, 0, 0.75);
+}
+
+.item-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.relic-slot {
+  position: relative;
+  isolation: isolate;
+  width: 58px;
+  height: 58px;
+  padding: 1.5px;
+  clip-path: var(--chamfer-sm);
+  background: linear-gradient(145deg, rgba(140, 114, 72, 0.5), rgba(45, 36, 24, 0.65));
+  pointer-events: auto;
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.85));
+  transition: transform 0.16s ease, filter 0.18s ease;
+}
+
+.relic-slot__inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  clip-path: var(--chamfer-sm);
+  background:
+    radial-gradient(circle at 50% 45%, rgba(36, 29, 21, 0.85), rgba(9, 8, 7, 0.94));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.relic-slot__inner::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgba(140, 114, 72, 0.2);
+  pointer-events: none;
+}
+
+.relic-slot--empty {
+  pointer-events: none;
+  opacity: 0.65;
+}
+
+.relic-slot--empty .relic-slot__rune {
+  font-size: 16px;
+  color: rgba(140, 114, 72, 0.28);
+}
+
+.relic-slot--filled {
+  cursor: pointer;
+  background: linear-gradient(145deg, var(--brass-bright), var(--brass) 50%, var(--brass-dark));
+}
+
+.relic-slot__img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+}
+
+.relic-slot__name {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--bone-soft);
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+
+.relic-slot--usable {
+  background: linear-gradient(145deg, var(--brass-pale), var(--brass-bright) 52%, var(--brass));
+  animation: relicBreath 2.1s ease-in-out infinite;
+}
+
+.relic-slot--usable:hover {
+  transform: translateY(-4px) scale(1.06);
+  filter: drop-shadow(0 0 14px rgba(243, 200, 103, 0.55));
+}
+
+.relic-slot--disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  filter: saturate(0.55) drop-shadow(0 4px 8px rgba(0, 0, 0, 0.8));
+}
+
+.relic-slot--armed {
+  background: linear-gradient(145deg, #fff1c2, var(--gold-hot) 45%, var(--crimson-bright));
+  transform: translateY(-4px) scale(1.06);
+  filter: drop-shadow(0 0 16px rgba(243, 200, 103, 0.72));
+}
+
+/* ==========================================================================
+   4. Bottom-Center Dynamic Tabletop Action Zone
+   ========================================================================== */
+
+.table-action-zone {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  max-width: min(560px, 60vw);
+}
+
+.action-bar-plate {
+  pointer-events: auto;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.92));
+  animation: plaqueReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.action-bar-plate .brass-panel__inner {
+  padding: 9px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.draft-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.draft-bar-status {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--bone-soft);
+  white-space: nowrap;
+}
+
+.draft-bar-status strong {
+  color: var(--brass-pale);
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+}
+
+/* Dice Action Bar */
+.dice-pattern-readout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 24px;
+  padding: 2px 12px;
+  border-bottom: 1px solid rgba(140, 114, 72, 0.28);
+  width: 100%;
+  text-align: center;
+}
+
+.dice-pattern-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--brass-pale);
+}
+
+.dice-pattern-name.is-zhuangyuan {
+  color: var(--gold-hot);
+  text-shadow: 0 0 12px rgba(243, 200, 103, 0.55);
+}
+
+.dice-pattern-name.is-hint {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--bone-muted);
+  letter-spacing: 0.12em;
+}
+
+.dice-pattern-score {
+  font-size: 12.5px;
+  color: var(--chips-bright);
+  letter-spacing: 0.06em;
+}
+
+.dice-btn-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.dice-btn-row .brass-btn {
+  white-space: nowrap;
+}
+
+.btn-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(200, 167, 107, 0.32);
+  color: var(--brass-pale);
+}
+
+.split-select-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Nudge Controls (指尖微调) */
+.nudge-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nudge-die-label {
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--brass-pale);
+  padding-right: 6px;
+  border-right: 1px solid rgba(140, 114, 72, 0.35);
+  white-space: nowrap;
+}
+
+.nudge-die-label strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--gold-hot);
+}
+
+/* ==========================================================================
+   5. Cinematic Subtitle Strip (No Heavy Box — Soft Bottom Gradient Only)
+   ========================================================================== */
+
+.subtitle-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 44;
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  padding: 36px 24px 26px;
+  background: linear-gradient(
+    to top,
+    rgba(4, 3, 3, 0.8) 0%,
+    rgba(4, 3, 3, 0.38) 58%,
+    rgba(4, 3, 3, 0) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease, padding-bottom 0.25s ease;
+}
+
+.subtitle-bar.is-visible {
+  opacity: 1;
+}
+
+.ui-root.has-action-bar .subtitle-bar {
+  padding-bottom: 118px;
+  background: linear-gradient(
+    to top,
+    rgba(4, 3, 3, 0) 0%,
+    rgba(4, 3, 3, 0.54) 55%,
+    rgba(4, 3, 3, 0) 100%
+  );
+}
+
+.subtitle-text {
+  max-width: min(740px, 78vw);
+  text-align: center;
+  font-size: clamp(15px, 1.65vw, 19px);
+  line-height: 1.55;
+  letter-spacing: 0.12em;
+  color: #f0e8d7;
+  text-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.98),
+    0 0 22px rgba(0, 0, 0, 0.92);
+}
+
+.subtitle-speaker {
+  display: inline-block;
+  margin-right: 10px;
+  color: var(--brass-bright);
+  font-size: 0.85em;
+  letter-spacing: 0.18em;
+}
+
+.subtitle-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 0.95em;
+  margin-left: 4px;
+  vertical-align: -0.1em;
+  background: var(--brass-bright);
+  animation: cursorBlink 0.72s steps(2) infinite;
+}
+
+/* ==========================================================================
+   6. Tarot Card & Relic Hover Tooltip (Safe Viewport Clamped)
+   ========================================================================== */
+
+.card-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 75;
+  width: 282px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.95));
+}
+
+.card-tooltip.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.card-tooltip--buff .brass-panel {
+  background: linear-gradient(145deg, var(--emerald-bright), var(--emerald) 48%, #214e36 86%, var(--emerald-bright));
+  box-shadow: 0 0 22px rgba(87, 184, 135, 0.25);
+}
+
+.card-tooltip--debuff .brass-panel {
+  background: linear-gradient(145deg, var(--crimson-bright), var(--crimson) 48%, #581715 86%, var(--crimson-bright));
+  box-shadow: 0 0 22px rgba(239, 94, 82, 0.28);
+}
+
+.card-tooltip--item .brass-panel {
+  background: linear-gradient(145deg, var(--brass-pale), var(--brass-bright) 48%, #5e4421 86%, var(--brass-pale));
+}
+
+.card-tooltip--burn .brass-panel {
+  background: linear-gradient(145deg, #ffd18b, #e8623e 46%, #5f1814 84%, #f3a467);
+  box-shadow: 0 0 24px rgba(232, 98, 62, 0.34);
+}
+
+.card-tooltip .brass-panel__inner {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tooltip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tooltip-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bone);
+  line-height: 1.25;
+}
+
+.tooltip-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.tooltip-tag {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  padding: 2px 7px;
+  clip-path: var(--chamfer-xs);
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.tooltip-tag--buff {
+  color: var(--emerald-bright);
+  background: var(--emerald-bg);
+}
+
+.tooltip-tag--debuff {
+  color: #ff9c94;
+  background: var(--crimson-bg);
+}
+
+.tooltip-tag--item {
+  color: var(--brass-pale);
+  background: rgba(140, 114, 72, 0.2);
+}
+
+.tooltip-tag--burn {
+  color: #ffc89c;
+  background: rgba(112, 30, 18, 0.45);
+}
+
+.tooltip-owner {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  color: var(--bone-soft);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(140, 114, 72, 0.35);
+}
+
+.tooltip-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 167, 107, 0.42), transparent);
+}
+
+.tooltip-desc {
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: #dfd6c3;
+  letter-spacing: 0.04em;
+}
+
+.tooltip-flavor {
+  font-size: 11px;
+  font-style: italic;
+  line-height: 1.45;
+  color: var(--bone-muted);
+  border-left: 2px solid rgba(140, 114, 72, 0.45);
+  padding-left: 8px;
+}
+
+/* Diegetic Antique Brass Price & Purchase Status Strip (3D Shop Hover) */
+.tooltip-price {
+  margin-top: 2px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  clip-path: var(--chamfer-xs);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  border: 1px solid rgba(200, 167, 107, 0.42);
+  background: linear-gradient(90deg, rgba(44, 33, 18, 0.72), rgba(18, 14, 10, 0.88));
+}
+
+.tooltip-price__main {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tooltip-price__state {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tooltip-price__single {
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.tooltip-price--buy {
+  border-color: rgba(243, 200, 103, 0.52);
+  background: linear-gradient(90deg, rgba(58, 42, 18, 0.82), rgba(24, 18, 11, 0.92));
+  color: var(--brass-pale);
+  box-shadow: inset 0 0 10px rgba(243, 200, 103, 0.12);
+}
+
+.tooltip-price--buy .tooltip-price__main {
+  color: var(--gold-hot);
+  text-shadow: 0 0 8px rgba(243, 200, 103, 0.35);
+}
+
+.tooltip-price--buy .tooltip-price__state {
+  color: var(--emerald-bright);
+}
+
+.tooltip-price--blocked {
+  border-color: rgba(239, 94, 82, 0.52);
+  background: linear-gradient(90deg, rgba(66, 18, 16, 0.82), rgba(24, 10, 10, 0.92));
+  color: #f4c6bc;
+}
+
+.tooltip-price--blocked .tooltip-price__main {
+  color: #e4c19d;
+}
+
+.tooltip-price--blocked .tooltip-price__state,
+.tooltip-price--blocked .tooltip-price__single {
+  color: #ff9c94;
+}
+
+.tooltip-price--burn {
+  border-color: rgba(243, 128, 78, 0.62);
+  background: linear-gradient(90deg, rgba(84, 24, 16, 0.86), rgba(30, 11, 9, 0.94));
+  color: #ffe0c4;
+  box-shadow: inset 0 0 12px rgba(232, 92, 54, 0.2);
+}
+
+.tooltip-price--burn .tooltip-price__main {
+  color: var(--gold-hot);
+}
+
+.tooltip-price--burn .tooltip-price__state {
+  color: #ffb894;
+}
+
+.tooltip-price--sold {
+  border-color: rgba(158, 147, 127, 0.34);
+  background: rgba(18, 16, 14, 0.86);
+  color: rgba(204, 194, 174, 0.72);
+}
+
+/* ==========================================================================
+   7. Balatro-Grade Scoring Banner & Explosive Floating Popups
+   ========================================================================== */
+
+.scoring-banner {
+  position: fixed;
+  top: clamp(70px, 11.5vh, 118px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: bannerEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.scoring-banner__header {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 18px;
+  clip-path: var(--chamfer-sm);
+  background: rgba(10, 9, 8, 0.9);
+  border: 1px solid var(--brass);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.9);
+}
+
+.scoring-banner--opponent .scoring-banner__header {
+  border-color: var(--crimson);
+}
+
+.scoring-banner__who {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--crimson-bright);
+}
+
+.scoring-banner__pattern {
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--brass-pale);
+  text-shadow: 0 0 12px rgba(200, 167, 107, 0.35);
+}
+
+.scoring-equation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.95));
+}
+
+.score-box {
+  position: relative;
+  isolation: isolate;
+  min-width: 108px;
+  padding: 2px;
+  clip-path: var(--chamfer-md);
+  transition: transform 0.15s ease;
+}
+
+.score-box__inner {
+  position: relative;
+  padding: 8px 16px;
+  clip-path: var(--chamfer-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.score-box__label {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  opacity: 0.85;
+}
+
+.score-box__num {
+  font-family: var(--font-mono);
+  font-size: clamp(24px, 2.8vw, 34px);
+  font-weight: 800;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Chips Box (Deep Slate Blue + Antique Rim) */
+.score-box--chips {
+  background: linear-gradient(145deg, var(--chips-bright), var(--chips-blue) 52%, #244a66);
+}
+.score-box--chips .score-box__inner {
+  background: linear-gradient(180deg, rgba(19, 39, 54, 0.95), rgba(10, 19, 27, 0.97));
+  color: var(--chips-bright);
+}
+
+/* Mult Box (Blood Crimson + Ember Rim) */
+.score-box--mult {
+  background: linear-gradient(145deg, #ff8f82, var(--crimson-bright) 48%, #5e1614);
+}
+.score-box--mult .score-box__inner {
+  background: linear-gradient(180deg, rgba(64, 18, 17, 0.95), rgba(26, 9, 9, 0.97));
+  color: #ff9c90;
+}
+
+/* Total Box (Molten Brass Gold) */
+.score-box--total {
+  min-width: 132px;
+  background: linear-gradient(145deg, #fff1c2, var(--gold-hot) 46%, #7d541d);
+}
+.score-box--total .score-box__inner {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(243, 200, 103, 0.24), transparent 72%),
+    linear-gradient(180deg, rgba(40, 29, 15, 0.96), rgba(16, 12, 8, 0.98));
+  color: var(--gold-hot);
+  text-shadow: 0 0 18px rgba(243, 200, 103, 0.45);
+}
+
+.score-op {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--brass-bright);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.score-box.is-pop {
+  animation: scorePopSpring 0.38s cubic-bezier(0.18, 1.55, 0.32, 1) both;
+}
+
+.score-box.is-pop-mega {
+  animation: scorePopMega 0.54s cubic-bezier(0.18, 1.65, 0.32, 1) both;
+}
+
+.score-box.is-hit-debuff {
+  animation: scoreHitDebuff 0.42s ease both;
+}
+
+.scoring-step-caption {
+  min-height: 20px;
+  font-size: 12.5px;
+  letter-spacing: 0.16em;
+  color: var(--bone-soft);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+/* Floating Popups Layer */
+.floating-popup-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 68;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.floating-popup {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 4px 12px;
+  clip-path: var(--chamfer-sm);
+  font-family: var(--font-mono);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+  background: rgba(9, 8, 7, 0.88);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96);
+  animation: floatBurst 1.05s cubic-bezier(0.18, 0.95, 0.28, 1) forwards;
+}
+
+.floating-popup--toss {
+  animation: floatBurstOut 1.08s cubic-bezier(0.18, 0.95, 0.28, 1) forwards;
+}
+
+.floating-popup--chips {
+  color: var(--chips-bright);
+  box-shadow: 0 0 14px rgba(106, 164, 204, 0.38);
+}
+
+.floating-popup--mult {
+  color: #ff8e83;
+  box-shadow: 0 0 16px rgba(239, 94, 82, 0.45);
+}
+
+.floating-popup--buff {
+  color: var(--emerald-bright);
+  box-shadow: 0 0 16px rgba(87, 184, 135, 0.44);
+}
+
+.floating-popup--debuff {
+  color: var(--crimson-bright);
+  box-shadow: 0 0 16px rgba(196, 59, 55, 0.5);
+}
+
+.floating-popup--gold,
+.floating-popup--boom {
+  font-size: 26px;
+  color: var(--gold-hot);
+  box-shadow: 0 0 22px rgba(243, 200, 103, 0.62);
+}
+
+.floating-popup--neutral {
+  color: var(--bone);
+}
+
+/* ==========================================================================
+   8. Rules Compendium Modal (Bobing + Modified 2-Column Folio + CSS Mini Dice)
+   ========================================================================== */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: auto;
+  background: rgba(4, 3, 3, 0.8);
+  backdrop-filter: blur(4px);
+  animation: fadeInFast 0.2s ease both;
+}
+
+.rules-modal {
+  width: min(920px, 94vw);
+  max-height: min(640px, 88vh);
+  display: flex;
+  flex-direction: column;
+  filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.98));
+}
+
+.rules-modal > .brass-panel__inner {
+  display: flex;
+  flex-direction: column;
+  max-height: min(636px, 87vh);
+  padding: 18px 22px 16px;
+  gap: 12px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(140, 114, 72, 0.36);
+}
+
+.modal-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.modal-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: var(--brass-pale);
+}
+
+.modal-subtitle {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--bone-muted);
+}
+
+.rules-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--brass-dark) rgba(0, 0, 0, 0.4);
+}
+
+.rules-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.rules-col__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--brass-pale);
+  background: rgba(140, 114, 72, 0.12);
+  border-left: 2px solid var(--brass-bright);
+}
+
+.rules-col__heading--zy {
+  color: var(--gold-hot);
+  background: rgba(243, 200, 103, 0.1);
+  border-left-color: var(--crimson-bright);
+}
+
+.rule-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: rgba(8, 7, 6, 0.72);
+  border: 1px solid rgba(140, 114, 72, 0.22);
+  clip-path: var(--chamfer-xs);
+}
+
+.rule-row--zy {
+  border-color: rgba(200, 167, 107, 0.34);
+  background: linear-gradient(90deg, rgba(46, 18, 16, 0.34), rgba(10, 9, 8, 0.78));
+}
+
+.rule-dice-set {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.rule-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rule-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--bone);
+}
+
+.rule-row--zy .rule-name {
+  color: var(--brass-pale);
+}
+
+.rule-desc {
+  font-size: 11px;
+  color: var(--bone-muted);
+  line-height: 1.3;
+}
+
+.rule-score {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--chips-bright);
+  white-space: nowrap;
+}
+
+.rule-row--zy .rule-score {
+  color: var(--gold-hot);
+}
+
+.rules-footnote {
+  padding-top: 8px;
+  border-top: 1px solid rgba(140, 114, 72, 0.26);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--bone-muted);
+  letter-spacing: 0.06em;
+}
+
+/* Pure CSS Miniature Bone Dice (Red 4s, Obsidian Black Others) */
+.mini-die {
+  width: 21px;
+  height: 21px;
+  padding: 3px;
+  background: linear-gradient(145deg, #efe7d6, #cbbda3);
+  border: 1px solid #6b5a42;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 3px rgba(0, 0, 0, 0.85);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+}
+
+.mini-die--any {
+  background: linear-gradient(145deg, #322c25, #1b1713);
+  border-color: rgba(140, 114, 72, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--bone-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mini-die--four {
+  border-color: #9e2d29;
+  box-shadow: inset 0 1px 0 rgba(255, 235, 230, 0.55), 0 0 6px rgba(217, 54, 50, 0.42);
+}
+
+.mini-die__pip {
+  width: 3.6px;
+  height: 3.6px;
+  border-radius: 50%;
+  background: #141210;
+}
+
+.mini-die--four .mini-die__pip {
+  background: #cc221e;
+  box-shadow: 0 0 2px rgba(204, 34, 30, 0.6);
+}
+
+.mini-die--one .mini-die__pip {
+  width: 5px;
+  height: 5px;
+  background: #9f2622;
+}
+
+/* ==========================================================================
+   9. Zero-Obstruction Diegetic 3D Shop Chrome (100% Open Central 3D Shelves)
+   ========================================================================== */
+
+.shop-chrome {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  animation: fadeInFast 0.32s ease both;
+}
+
+/* Top-Center Ultra-Thin Antique Brass Cornice Plaque */
+.shop-chrome-header {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: min(468px, 46vw);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.9));
+}
+
+.shop-chrome-header::before,
+.shop-chrome-header::after {
+  content: "";
+  width: clamp(22px, 3.2vw, 48px);
+  height: 1px;
+  flex-shrink: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--brass-bright));
+  opacity: 0.72;
+}
+
+.shop-chrome-header::after {
+  background: linear-gradient(90deg, var(--brass-bright), transparent);
+}
+
+.shop-chrome-plate {
+  min-width: 0;
+  clip-path: var(--chamfer-sm);
+  background: linear-gradient(
+    145deg,
+    var(--brass-pale) 0%,
+    var(--brass) 45%,
+    var(--brass-dark) 82%,
+    var(--brass-bright) 100%
+  );
+  transition: background 0.25s ease, filter 0.25s ease;
+}
+
+.shop-chrome-plate > .brass-panel__inner {
+  clip-path: var(--chamfer-sm);
+  padding: 5px 20px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(200, 167, 107, 0.14), transparent 72%),
+    rgba(10, 9, 8, 0.86);
+}
+
+.shop-chrome-plate > .brass-panel__inner::after {
+  inset: 3px;
+  border-color: rgba(200, 167, 107, 0.2);
+}
+
+.shop-chrome-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.15;
+}
+
+.shop-chrome-ornament {
+  font-size: 9px;
+  color: var(--brass-bright);
+  opacity: 0.85;
+}
+
+.shop-chrome-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.36em;
+  text-indent: 0.36em;
+  color: var(--brass-pale);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+}
+
+.shop-chrome-hint {
+  max-width: min(410px, 42vw);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: rgba(226, 216, 196, 0.86);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.96);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Burn Altar Active Glow State on Top Strip */
+.shop-chrome-header.is-burning::before {
+  background: linear-gradient(90deg, transparent, var(--crimson-bright));
+}
+
+.shop-chrome-header.is-burning::after {
+  background: linear-gradient(90deg, var(--crimson-bright), transparent);
+}
+
+.shop-chrome-header.is-burning .shop-chrome-plate {
+  background: linear-gradient(145deg, #ffd18b 0%, var(--crimson-bright) 48%, #5b1815 84%, #f3a467 100%);
+  filter: drop-shadow(0 0 12px rgba(232, 92, 54, 0.42));
+}
+
+.shop-chrome-header.is-burning .shop-chrome-ornament {
+  color: #ff9c78;
+}
+
+.shop-chrome-header.is-burning .shop-chrome-hint {
+  color: #ffdec8;
+}
+
+/* Bottom-Right Antique Chamfered Brass "Return to Table" Plaque (Above 3 Relic Slots) */
+.shop-leave-anchor {
+  position: fixed;
+  right: 16px;
+  bottom: 106px;
+  z-index: 42;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  animation: plaqueReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.shop-leave-btn {
+  pointer-events: auto;
+  padding: 9px 22px 9px 18px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  filter:
+    drop-shadow(0 8px 18px rgba(0, 0, 0, 0.94))
+    drop-shadow(0 0 12px rgba(200, 167, 107, 0.24));
+}
+
+.shop-leave-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter:
+    brightness(1.16)
+    drop-shadow(0 10px 22px rgba(0, 0, 0, 0.96))
+    drop-shadow(0 0 18px rgba(243, 200, 103, 0.44));
+}
+
+.shop-leave-btn__glyph {
+  font-size: 11px;
+  color: var(--gold-hot);
+  opacity: 0.92;
+}
+
+/* ==========================================================================
+   10. Round Result Banner & Game Over Ledger
+   ========================================================================== */
+
+.round-backdrop,
+.gameover-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 72;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: auto;
+  background: rgba(4, 3, 3, 0.72);
+  backdrop-filter: blur(3px);
+  animation: fadeInFast 0.26s ease both;
+}
+
+.gameover-backdrop {
+  background: radial-gradient(ellipse at 50% 45%, rgba(36, 10, 9, 0.65), rgba(3, 2, 2, 0.96) 75%);
+}
+
+.round-card,
+.gameover-card {
+  width: min(460px, 92vw);
+  filter: drop-shadow(0 18px 42px rgba(0, 0, 0, 0.96));
+  animation: plaqueReveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.round-card--win {
+  background: linear-gradient(145deg, var(--brass-pale), var(--brass-bright) 48%, #5e441e);
+}
+
+.round-card--lose,
+.gameover-card {
+  background: linear-gradient(145deg, #e07870, var(--crimson) 48%, #4d1413);
+}
+
+.round-card > .brass-panel__inner,
+.gameover-card > .brass-panel__inner {
+  padding: 24px 28px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.result-eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.32em;
+  color: var(--brass-bright);
+}
+
+.result-title {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+
+.round-card--win .result-title {
+  color: var(--gold-hot);
+  text-shadow: 0 0 18px rgba(243, 200, 103, 0.4);
+}
+
+.round-card--lose .result-title,
+.gameover-card .result-title {
+  color: #f39d94;
+  text-shadow: 0 0 18px rgba(196, 59, 55, 0.45);
+}
+
+.result-scores {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: rgba(6, 5, 5, 0.72);
+  border: 1px solid rgba(140, 114, 72, 0.28);
+  clip-path: var(--chamfer-sm);
+}
+
+.result-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.result-side__label {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--bone-muted);
+}
+
+.result-side__num {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--bone);
+}
+
+.result-vs {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--brass);
+}
+
+.result-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  font-size: 13.5px;
+  letter-spacing: 0.12em;
+  color: var(--gold-hot);
+  background: rgba(243, 200, 103, 0.08);
+  border: 1px solid rgba(243, 200, 103, 0.36);
+  clip-path: var(--chamfer-xs);
+}
+
+.ledger-table {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  background: rgba(7, 6, 5, 0.76);
+  border: 1px solid rgba(140, 114, 72, 0.26);
+  clip-path: var(--chamfer-sm);
+}
+
+.ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--bone-soft);
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(140, 114, 72, 0.15);
+}
+
+.ledger-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.ledger-row strong {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--brass-pale);
+}
+
+/* ==========================================================================
+   Keyframes
+   ========================================================================== */
+
+@keyframes occultBreath {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
+}
+
+@keyframes plaqueFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes plaqueReveal {
+  0% { opacity: 0; transform: translateY(8px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes bannerEnter {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(0.94); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
+
+@keyframes fadeInFast {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cursorBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+@keyframes relicBreath {
+  0%, 100% { filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 5px rgba(200, 167, 107, 0.22)); }
+  50% { filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 13px rgba(243, 200, 103, 0.56)); }
+}
+
+@keyframes debuffPickPulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(239, 94, 82, 0.55)); transform: translateY(0); }
+  50% { filter: drop-shadow(0 0 15px rgba(243, 200, 103, 0.85)); transform: translateY(-3px); }
+}
+
+@keyframes burnCardPulse {
+  0%, 100% {
+    filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 6px rgba(217, 68, 48, 0.5));
+    transform: translateY(0);
+  }
+  50% {
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.88)) drop-shadow(0 0 13px rgba(243, 120, 68, 0.82));
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes burnDebuffPulse {
+  0%, 100% {
+    filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 8px rgba(239, 86, 62, 0.72));
+    transform: translateY(0);
+  }
+  50% {
+    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 18px rgba(243, 200, 103, 0.88));
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes burnBannerGlow {
+  0%, 100% {
+    border-color: rgba(239, 94, 82, 0.76);
+    box-shadow: inset 0 0 0 1px rgba(243, 200, 103, 0.14), 0 6px 18px rgba(0, 0, 0, 0.92), 0 0 12px rgba(217, 70, 47, 0.28);
+  }
+  50% {
+    border-color: rgba(255, 166, 114, 0.95);
+    box-shadow: inset 0 0 0 1px rgba(243, 200, 103, 0.3), 0 6px 18px rgba(0, 0, 0, 0.92), 0 0 22px rgba(239, 94, 82, 0.54);
+  }
+}
+
+@keyframes scorePopSm {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+@keyframes scorePopSpring {
+  0% { transform: scale(1) rotate(0deg); }
+  32% { transform: scale(1.26) rotate(-2deg); filter: brightness(1.38); }
+  68% { transform: scale(0.95) rotate(1deg); }
+  100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+@keyframes scorePopMega {
+  0% { transform: scale(1) rotate(0deg); }
+  28% { transform: scale(1.44) rotate(-3deg); filter: brightness(1.65) drop-shadow(0 0 22px rgba(243, 200, 103, 0.85)); }
+  62% { transform: scale(0.93) rotate(1.5deg); }
+  100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+}
+
+@keyframes scoreHitDebuff {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px) scale(0.94); filter: brightness(1.3); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+}
+
+@keyframes floatBurst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.55);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -62%) scale(1.18);
+  }
+  42% {
+    opacity: 1;
+    transform: translate(-50%, -86%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -138%) scale(0.92);
+  }
+}
+
+/* Outward-Downward Balatro Toss (Clears Scoring Banner Header & Opponent 👀 Eyes) */
+@keyframes floatBurstOut {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.54);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(
+      calc(-50% + var(--pop-dx, 0px) * 0.42),
+      calc(-50% + var(--pop-dy, 28px) * 0.12)
+    ) scale(1.18);
+  }
+  44% {
+    opacity: 1;
+    transform: translate(
+      calc(-50% + var(--pop-dx, 0px) * 0.78),
+      calc(-50% + var(--pop-dy, 28px) * 0.5)
+    ) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(-50% + var(--pop-dx, 0px)),
+      calc(-50% + var(--pop-dy, 28px) * 1.35)
+    ) scale(0.92);
+  }
+}
+
+@keyframes uiShakeSm {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-4px, 2px, 0); }
+  40% { transform: translate3d(4px, -2px, 0); }
+  65% { transform: translate3d(-2px, 1px, 0); }
+}
+
+@keyframes uiShakeLg {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-8px, 4px, 0); }
+  30% { transform: translate3d(8px, -5px, 0); }
+  48% { transform: translate3d(-6px, -3px, 0); }
+  68% { transform: translate3d(5px, 3px, 0); }
+  84% { transform: translate3d(-2px, 1px, 0); }
+}
+
+/* ==========================================================================
+   Responsive Safeguards (16:9 Compact / Short Viewports)
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .rules-columns {
+    grid-template-columns: 1fr;
+  }
+  .shop-chrome-header::before,
+  .shop-chrome-header::after {
+    display: none;
+  }
+  .shop-chrome-header {
+    max-width: min(360px, 44vw);
+  }
+  .score-box {
+    min-width: 86px;
+  }
+  .score-box--total {
+    min-width: 102px;
+  }
+  .player-score-plate {
+    min-width: 210px;
+  }
+}
+
+@media (max-height: 660px) {
+  .hud-tl, .hud-tr { top: 8px; }
+  .hud-bl, .hud-br { bottom: 8px; }
+  .table-action-zone { bottom: 8px; }
+  .shop-chrome-header { top: 8px; }
+  .shop-leave-anchor { bottom: 88px; right: 16px; }
+  .scoring-banner { top: 54px; }
+  .mini-tarot { width: 32px; height: 46px; }
+  .relic-slot { width: 50px; height: 50px; }
+}

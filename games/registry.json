@@ -1,5 +1,53 @@
 {
   "schemaVersion": 1,
   "generatedBy": "scripts/build-registry.mjs",
-  "games": []
+  "games": [
+    {
+      "slug": "001-skull-dice",
+      "issue": 1,
+      "title": "怒下头骨",
+      "summary": "暗黑孤灯下的 3D 博饼肉鸽赌局：与黑暗中的诡异双瞳盲抽红绿塔罗，以头骨摇骰组型爆分。",
+      "createdAt": "2026-12-19",
+      "duration": "5-10分钟",
+      "tech": "Three.js",
+      "aspectRatio": "16 / 9",
+      "entry": "index.html",
+      "cover": "cover.svg",
+      "tags": [
+        "肉鸽",
+        "3D物理",
+        "博饼",
+        "心理博弈"
+      ],
+      "howToPlay": "每大轮共 3 回合，须连胜 3 轮进入暗黑商店。\n阶段一：查看红绿塔罗牌效果后洗牌盲抽，你拿走的归自己，剩下的全归对面。\n阶段二：对面先摇头骨示范并定下目标分；你每回合有 3 次出分与 3 次共享重投，左键选中骰子可锁定重摇或直接按改良博饼规则（红四为王）结算爆分。\n善用禁忌道具与双乘区卡牌构筑击败逐渐加骰的对面双瞳。",
+      "controls": [
+        {
+          "keys": "鼠标左键",
+          "action": "选牌 / 锁骰组型 / 摇动头骨"
+        },
+        {
+          "keys": "R",
+          "action": "打开/关闭博饼规则图鉴"
+        },
+        {
+          "keys": "Space",
+          "action": "入局 / 快捷确认"
+        }
+      ],
+      "inspiration": {
+        "platform": "小黑盒",
+        "author": "@末怕Solitaire",
+        "date": "2026-12-18",
+        "sourceUrl": "https://api.xiaoheihe.cn/v3/bbs/app/api/web/share?h_camp=link&h_src=YXBwX3NoYXJl&link_id=3f2572f9f265&new_post_share_style_v2=1",
+        "quote": "缝合小丑牌+恶魔轮盘：红绿盲牌如实弹空弹，博饼掷骰定胜负，视觉正反馈拉满。",
+        "note": "原作者小黑盒主页：https://www.xiaoheihe.cn/app/user/profile/28296687 。在原帖“红绿盲抽＋博饼掷骰＋强正反馈”核心点子上，扩展为 Three.js 暗黑台球桌 3D 刚体物理骨骰、雕刻头骨骰盅、可肉眼追踪洗牌、三轮循环与三货架暗黑商店，并保留红四血点视觉与改良博饼保底牌型。",
+        "screenshots": [
+          {
+            "src": "inspiration/01-xiaoheihe-post.jpg",
+            "caption": "小黑盒 @末怕Solitaire 原始脑洞帖"
+          }
+        ]
+      }
+    }
+  ]
 }
