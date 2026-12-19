@@ -1,6 +1,6 @@
 /**
  * Game stage controller: iframe lifecycle, EDG host bridge (theme, mute,
- * Happy Beans wallet & IAP protocol), restart, and fullscreen.
+ * Happy Beans wallet/IAP & unified local Save protocol), restart, and fullscreen.
  */
 
 import { resolveGameAsset } from "./utils.js";
@@ -14,6 +14,14 @@ const WALLET_REQUEST_TYPES = new Set([
   "EDG_WALLET_OPEN_SHOP",
 ]);
 
+const SAVE_REQUEST_TYPES = new Set([
+  "EDG_SAVE_QUERY",
+  "EDG_SAVE_SET",
+  "EDG_SAVE_REMOVE",
+  "EDG_SAVE_CLEAR",
+  "EDG_SAVE_OPEN_MANAGER",
+]);
+
 export class GameStage {
   constructor({
     shellEl,
@@ -23,6 +31,8 @@ export class GameStage {
     onFullscreenChange,
     getWalletState,
     onWalletRequest,
+    getSaveState,
+    onSaveRequest,
   }) {
     this.shellEl = shellEl;
     this.viewportEl = viewportEl;
@@ -31,6 +41,8 @@ export class GameStage {
     this.onFullscreenChange = onFullscreenChange;
     this.getWalletState = getWalletState;
     this.onWalletRequest = onWalletRequest;
+    this.getSaveState = getSaveState;
+    this.onSaveRequest = onSaveRequest;
 
     this.currentGame = null;
     this.sessionToken = 0;
@@ -125,9 +137,24 @@ export class GameStage {
     });
   }
 
+  syncSave({ record, reason = "sync", slot = "" } = {}) {
+    if (!this.currentGame) return;
+    const slug = this.currentGame.slug || "";
+    const saveState = this.getSaveState ? this.getSaveState(slug) : null;
+    this.post({
+      type: "EDG_SAVE_UPDATE",
+      reason,
+      slot,
+      persistent: saveState?.persistent ?? true,
+      limitBytes: saveState?.limitBytes,
+      record: record || saveState?.record,
+    });
+  }
+
   syncBridgeState() {
     const slug = this.currentGame?.slug || "";
     const currency = this.getWalletState ? this.getWalletState(slug) : null;
+    const save = this.getSaveState ? this.getSaveState(slug) : null;
 
     this.post({
       type: "EDG_INIT",
@@ -135,6 +162,7 @@ export class GameStage {
       muted: this.muted,
       slug,
       currency: currency || undefined,
+      save: save || undefined,
     });
     this.post({ type: "EDG_THEME", theme: this.theme });
     this.post({ type: "EDG_MUTE", muted: this.muted });
@@ -154,31 +182,37 @@ export class GameStage {
     if (event.source !== this.iframeEl.contentWindow) return;
 
     const msg = event.data;
-    if (!msg || typeof msg !== "object" || !WALLET_REQUEST_TYPES.has(msg.type)) {
+    if (!msg || typeof msg !== "object" || typeof msg.type !== "string") {
       return;
     }
 
-    if (typeof this.onWalletRequest !== "function") return;
+    const isWallet = WALLET_REQUEST_TYPES.has(msg.type);
+    const isSave = !isWallet && SAVE_REQUEST_TYPES.has(msg.type);
+    if (!isWallet && !isSave) return;
+
+    const handler = isWallet ? this.onWalletRequest : this.onSaveRequest;
+    const resultType = isWallet ? "EDG_IAP_RESULT" : "EDG_SAVE_RESULT";
+    if (typeof handler !== "function") return;
 
     const activeToken = this.sessionToken;
     const activeGame = this.currentGame;
 
     try {
-      const result = await this.onWalletRequest(msg.type, msg, activeGame);
+      const result = await handler(msg.type, msg, activeGame);
       if (this.sessionToken !== activeToken || !this.currentGame) return;
 
       if (msg.requestId && result && typeof result === "object") {
         this.post({
-          type: "EDG_IAP_RESULT",
+          type: resultType,
           requestId: msg.requestId,
           ...result,
         });
       }
     } catch (err) {
-      console.warn("[EveryDayGame Stage] wallet bridge error:", err);
+      console.warn(`[EveryDayGame Stage] ${isWallet ? "wallet" : "save"} bridge error:`, err);
       if (this.sessionToken === activeToken && msg.requestId) {
         this.post({
-          type: "EDG_IAP_RESULT",
+          type: resultType,
           requestId: msg.requestId,
           ok: false,
           code: "HOST_ERROR",

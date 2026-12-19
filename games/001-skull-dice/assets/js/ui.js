@@ -6,6 +6,7 @@
 
 import { getTarotCardDataURL, getItemEmblemDataURL } from './art-assets.js';
 import { audio } from './audio.js';
+import { formatPlayTime, formatStageLabel } from './records-store.js';
 
 // ============================================================================
 // Constants & Helpers
@@ -259,6 +260,7 @@ export class GameUI {
 
       <div class="hud-tr">
         <button type="button" class="brass-btn brass-btn--sm util-btn" data-util="pool">牌池</button>
+        <button type="button" class="brass-btn brass-btn--sm util-btn" data-util="records">战绩</button>
         <button type="button" class="brass-btn brass-btn--sm util-btn" data-util="rules">
           <span>规则图鉴</span>
           <span class="util-btn__key">[R]</span>
@@ -315,6 +317,8 @@ export class GameUI {
     this.root.appendChild(this.hudLayer);
     this.poolButton = this.hudLayer.querySelector('[data-util="pool"]');
     this.poolButton.addEventListener('click', () => this.onOpenPool?.());
+    this.recordsButton = this.hudLayer.querySelector('[data-util="records"]');
+    this.recordsButton.addEventListener('click', () => this.onOpenRecords?.());
 
     // Cache HUD refs
     this._hudEls = {
@@ -405,6 +409,10 @@ export class GameUI {
     this.actionZone = document.createElement('div');
     this.actionZone.className = 'table-action-zone';
     this.root.appendChild(this.actionZone);
+    this.comboReadout = document.createElement('div');
+    this.comboReadout.className = 'combo-readout';
+    this.comboReadout.hidden = true;
+    this.root.appendChild(this.comboReadout);
 
     this.draftControlsEl = document.createElement('div');
     this.draftControlsEl.className = 'brass-panel action-bar-plate is-hidden';
@@ -592,16 +600,24 @@ export class GameUI {
       </div>
       <div class="title-footer">
         <div class="title-prompt">按 任 意 键 入 局</div>
-        <button type="button" class="brass-btn title-pool" data-util="pool">塔罗牌池 · <span data-pool-name></span></button>
+        <div class="title-actions">
+          <button type="button" class="brass-btn title-pool" data-util="pool">塔罗牌池 · <span data-pool-name></span></button>
+          <button type="button" class="brass-btn title-pool title-records" data-util="records">赌局战绩簿</button>
+        </div>
         <div class="title-subhint">点击画面或按任意键以入席 · 按 [R] 随时查阅牌型</div>
       </div>
     `;
 
+    const actionsEl = el.querySelector('.title-actions');
     const poolButton = el.querySelector('[data-util="pool"]');
+    const recordsButton = el.querySelector('[data-util="records"]');
     poolButton.addEventListener('click', () => this.onOpenPool?.());
+    recordsButton.addEventListener('click', () => this.onOpenRecords?.());
     let triggered = false;
     const enter = (evt) => {
-      if (triggered || (evt?.target instanceof Node && poolButton.contains(evt.target))) return;
+      if (triggered) return;
+      if (document.querySelector('dialog[open]') || this.rulesModalEl) return;
+      if (evt?.target instanceof Node && actionsEl.contains(evt.target)) return;
       if (evt?.type === 'keydown') {
         const ignore = ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'];
         if (ignore.includes(evt.key)) return;
@@ -1204,11 +1220,13 @@ export class GameUI {
     onHoverCard = null,
     onLeaveCard = null,
     pickDebuffMode = false,
+    pickDebuffLabel = '厄',
     onPickDebuff = null,
     burnCardMode = false,
     burnPrice = 5,
     onBurnCard = null,
     onCancelBurn = null,
+    describeCard = null,
   } = {}) {
     const isBurnMode = Boolean(burnCardMode);
     const isPickDebuff = Boolean(pickDebuffMode) && !isBurnMode;
@@ -1220,6 +1238,12 @@ export class GameUI {
     this._syncBurnEscBinding(isBurnMode);
 
     this._hudEls.debuffBanner.classList.toggle('is-hidden', !isPickDebuff);
+    if (isPickDebuff && this._hudEls.debuffBanner) {
+      this._hudEls.debuffBanner.textContent =
+        pickDebuffLabel === '炼'
+          ? '✦ 淬厄圣火 · 点选 1 张厄咒炼为同稀有度增益'
+          : '✦ 移祸江东 · 点选 1 张厄咒转赠对面';
+    }
     this._hudEls.burnBanner.classList.toggle('is-hidden', !isBurnMode);
     if (isBurnMode && this._hudEls.burnText) {
       this._hudEls.burnText.textContent =
@@ -1237,12 +1261,14 @@ export class GameUI {
       ownerLabel: '对手',
       emptyText: '对手暂无牌',
       pickDebuffMode: false,
+      pickDebuffLabel,
       burnCardMode: false,
       burnPrice: safeBurnPrice,
       onHoverCard,
       onLeaveCard,
       onPickDebuff: null,
       onBurnCard: null,
+      describeCard,
     });
 
     this._renderSingleCardTray({
@@ -1252,12 +1278,14 @@ export class GameUI {
       ownerLabel: '我方',
       emptyText: '尚无持有塔罗',
       pickDebuffMode: isPickDebuff,
+      pickDebuffLabel,
       burnCardMode: isBurnMode,
       burnPrice: safeBurnPrice,
       onHoverCard,
       onLeaveCard,
       onPickDebuff,
       onBurnCard,
+      describeCard,
     });
   }
 
@@ -1268,12 +1296,14 @@ export class GameUI {
     ownerLabel,
     emptyText,
     pickDebuffMode,
+    pickDebuffLabel = '厄',
     burnCardMode = false,
     burnPrice = 5,
     onHoverCard,
     onLeaveCard,
     onPickDebuff,
     onBurnCard,
+    describeCard = null,
   }) {
     container.innerHTML = '';
     const list = Array.isArray(cards) ? cards : [];
@@ -1343,6 +1373,17 @@ export class GameUI {
         face.appendChild(mark);
       }
 
+      const liveNote = typeof describeCard === 'function' ? describeCard(card, ownerKey) : null;
+      if (liveNote?.badge) {
+        const counter = document.createElement('span');
+        counter.className = `mini-tarot__counter mini-tarot__counter--${isDebuff ? 'debuff' : 'buff'}`;
+        counter.textContent = liveNote.badge;
+        counter.setAttribute('aria-hidden', 'true');
+        face.appendChild(counter);
+      }
+
+      const tooltipCard = liveNote?.detail ? { ...card, flavor: liveNote.detail } : card;
+
       el.appendChild(face);
 
       let lastPointerType = 'mouse';
@@ -1354,13 +1395,15 @@ export class GameUI {
         if (e.pointerType === 'touch') return;
         if (burnCardMode) {
           const badge = isDebuff ? '厄咒 · 建议焚毁' : '我方持牌';
-          this.showCardTooltip(card, e.clientX, e.clientY, badge, {
+          this.showCardTooltip(tooltipCard, e.clientX, e.clientY, badge, {
             text: `🔥 ✦ ${burnPrice} 筹码 · 点击投入铜炉焚毁`,
             tone: 'burn',
           });
         } else {
-          const badge = pickDebuffMode && isDebuff ? '点击移祸对面' : ownerLabel;
-          this.showCardTooltip(card, e.clientX, e.clientY, badge);
+          const badge = pickDebuffMode && isDebuff
+            ? (pickDebuffLabel === '炼' ? '点击淬炼为增益' : '点击移祸对面')
+            : ownerLabel;
+          this.showCardTooltip(tooltipCard, e.clientX, e.clientY, badge);
         }
         if (typeof onHoverCard === 'function') {
           onHoverCard(card, e, ownerKey, origIdx);
@@ -1413,7 +1456,7 @@ export class GameUI {
           const r = el.getBoundingClientRect();
           const cx = e.clientX || (r.left + r.width * 0.5);
           const cy = e.clientY || (r.top + r.height * 0.5);
-          this.showCardTooltip(card, cx, cy, ownerLabel, null, {
+          this.showCardTooltip(tooltipCard, cx, cy, ownerLabel, null, {
             pinned: true,
             anchorEl: el,
           });
@@ -1433,6 +1476,7 @@ export class GameUI {
     activePhase = null,
     activeItemId = null,
     onUseItem = null,
+    describeTarget = null,
     onHoverItem = null,
     onLeaveItem = null,
   } = {}) {
@@ -1488,6 +1532,10 @@ export class GameUI {
       `;
 
       const tooltipOwner = isArmed ? '已就绪 · 再次点击取消' : usable ? '点击发动' : '当前阶段不可用';
+      const tooltipItem = () => {
+        const hint = usable && describeTarget?.(item);
+        return { ...item, kind: 'item', flavor: hint || item.flavor };
+      };
 
       let lastPointerType = 'mouse';
       slot.addEventListener('pointerdown', (e) => {
@@ -1496,7 +1544,7 @@ export class GameUI {
 
       slot.addEventListener('pointerenter', (e) => {
         if (e.pointerType === 'touch') return;
-        this.showCardTooltip({ ...item, kind: 'item' }, e.clientX, e.clientY, tooltipOwner);
+        this.showCardTooltip(tooltipItem(), e.clientX, e.clientY, tooltipOwner);
         if (typeof onHoverItem === 'function') onHoverItem(item, e, i);
       });
       slot.addEventListener('pointermove', (e) => {
@@ -1527,7 +1575,7 @@ export class GameUI {
           const r = slot.getBoundingClientRect();
           const cx = e.clientX || (r.left + r.width * 0.5);
           const cy = e.clientY || (r.top + r.height * 0.5);
-          this.showCardTooltip({ ...item, kind: 'item' }, cx, cy, tooltipOwner, null, {
+          this.showCardTooltip(tooltipItem(), cx, cy, tooltipOwner, null, {
             pinned: true,
             anchorEl: slot,
             action: usable
@@ -1592,10 +1640,40 @@ export class GameUI {
     this._syncActionBarState();
   }
 
+  // 复用实际结算事件，选骰时同步标出有效牌和触发顺序，保留逐张开奖的悬念。
+  _showCombos(preview, handHint = '') {
+    const steps = (preview?.steps ?? []).filter(step => step.sourceType !== 'pattern');
+    const triggered = new Set(steps.map(step => step.cardIndex));
+    const tray = this._hudEls.playerTray;
+    for (const [i, el] of [...tray.children].entries()) {
+      el.classList.toggle('is-triggered', triggered.has(i) && !this._burnCardMode);
+    }
+    const lines = [];
+    if (steps.length) {
+      const sources = new Map();
+      for (const step of steps) {
+        const key = step.sourceId;
+        const entry = sources.get(key) || { step, copies: 0 };
+        entry.copies++;
+        sources.set(key, entry);
+      }
+      const chain = [...sources.values()].slice(0, 3).map(({ step, copies }) =>
+        `<span class="${step.kind === 'debuff' ? 'curse' : 'boon'}">${escapeHtml(step.sourceName)}${copies > 1 ? ' ×' + copies : ''}</span>`
+      );
+      if (sources.size > 3) chain.push(`另 ${sources.size - 3} 种`);
+      lines.push(`<div>${chain.join(' <i>›</i> ')}</div>`);
+    }
+    if (handHint) lines.push(`<small>${escapeHtml(handHint)}</small>`);
+    this.comboReadout.innerHTML = lines.join('');
+    this.comboReadout.hidden = !lines.length;
+  }
+
   showDiceActionBar({
     pattern = null,
     selectedCount = 0,
-    specialHints = [],
+    preview = null,
+    handHint = '',
+    doubleBuffsActive = false,
     canScore = false,
     canReroll = false,
     handsLeft = 0,
@@ -1608,9 +1686,22 @@ export class GameUI {
     this.hideDraftPickControls();
     this.hideNudgeControls();
 
+    const activeHint = doubleBuffsActive
+      ? (handHint ? `${handHint} · 双响神钟生效` : '双响神钟生效：本手所有增益塔罗触发 2 次')
+      : handHint;
+    this._showCombos(preview, activeHint);
+    const diceSteps = preview?.steps?.filter(step => step.sourceType === 'die') ?? [];
+    const specialHints = [];
+    const chips = diceSteps.reduce((sum, step) => sum + step.chipsDelta, 0);
+    const mult = diceSteps.reduce((sum, step) => sum + step.multDelta, 0);
+    if (chips) specialHints.push(`特殊骰 +${chips} 分`);
+    if (mult) specialHints.push(`+${formatMult(mult)} 倍率`);
     const hasValidPattern = Boolean(selectedCount > 0 && pattern && pattern.id !== 'none');
     const isZY = Boolean(hasValidPattern && pattern.isZhuangyuan);
     const chipsVal = hasValidPattern ? Number(pattern.baseChips ?? pattern.sum ?? 0) : 0;
+    const overdriveBadge = doubleBuffsActive
+      ? '<span class="die-bonus die-bonus--overdrive">✦ 双响生效</span>'
+      : '';
 
     let readoutHtml = '';
     if (hasValidPattern) {
@@ -1619,10 +1710,11 @@ export class GameUI {
         <span class="dice-pattern-name${isZY ? ' is-zhuangyuan' : ''}">${zyTag}${escapeHtml(pattern.name)}</span>
         <span class="dice-pattern-score mono-num">· 基础 ${chipsVal} 分</span>
         ${specialHints.length ? `<span class="die-bonus">${escapeHtml(specialHints.join(' · '))}</span>` : ''}
+        ${overdriveBadge}
       `;
     } else {
       const lastHint = handsLeft === 1 ? ' · 本轮最后一手' : '';
-      readoutHtml = `<span class="dice-pattern-name is-hint">点选桌面骨骰锁定 / 组型${lastHint}</span>`;
+      readoutHtml = `<span class="dice-pattern-name is-hint">点选桌面骨骰锁定 / 组型${lastHint}</span>${overdriveBadge}`;
     }
 
     const rerollDisabled = !canReroll || Number(rerollsLeft) <= 0;
@@ -1677,6 +1769,7 @@ export class GameUI {
   }
 
   hideDiceActionBar() {
+    this._showCombos(null);
     this.diceActionBarEl.classList.add('is-hidden');
     this.diceActionBarEl.innerHTML = '';
     this._syncActionBarState();
@@ -1758,6 +1851,12 @@ export class GameUI {
 
   animateScoreStep(step = {}) {
     if (!step || typeof step !== 'object') return;
+
+    if (step.sourceType === 'card') {
+      const tray = this.scoringBanner.classList.contains('scoring-banner--opponent') ? this._hudEls.oppTray : this._hudEls.playerTray;
+      const card = tray.children[step.cardIndex];
+      if (card) triggerClassRestart(card, 'is-scoring');
+    }
 
     const prevChips = this._scoreState.chips;
     const prevMult = this._scoreState.mult;
@@ -2274,6 +2373,9 @@ export class GameUI {
     round = 1,
     totalWins = 0,
     bestSingleHand = 0,
+    recordsSnapshot = null,
+    presetName = '',
+    onOpenRecords = null,
     onRestart = null,
   } = {}) {
     this.hideGameOver();
@@ -2284,6 +2386,19 @@ export class GameUI {
     this.hideDraftPickControls();
     this.hideDiceActionBar();
     this.hideNudgeControls();
+
+    const totals = recordsSnapshot?.totals || null;
+    const extraRows = totals
+      ? `
+            <div class="ledger-row">
+              <span>历史最大胜局 / 进度</span>
+              <strong>${totals.maxRoundsInRun} 局 · ${escapeHtml(formatStageLabel(totals.maxAnte, totals.maxRound))}</strong>
+            </div>
+            <div class="ledger-row">
+              <span>累计游玩时间${presetName ? `（${escapeHtml(presetName)}）` : ''}</span>
+              <strong>${escapeHtml(formatPlayTime(totals.totalPlayTimeMs))}</strong>
+            </div>`
+      : '';
 
     const backdrop = document.createElement('div');
     backdrop.className = 'gameover-backdrop';
@@ -2296,24 +2411,34 @@ export class GameUI {
           <div class="ledger-table">
             <div class="ledger-row">
               <span>止步局次</span>
-              <strong>第 ${toRoman(ante)} 局 · ${round}/3 轮</strong>
+              <strong>第 ${toRoman(ante)} 幕 · ${round}/3 局</strong>
             </div>
             <div class="ledger-row">
-              <span>累计胜轮</span>
+              <span>本局胜场</span>
               <strong>${Math.max(0, Math.trunc(Number(totalWins) || 0))} 胜</strong>
             </div>
             <div class="ledger-row">
               <span>单手最高爆分</span>
               <strong>${Math.max(0, Math.round(Number(bestSingleHand) || 0))} 分</strong>
             </div>
+            ${extraRows}
           </div>
 
-          <button type="button" class="brass-btn brass-btn--primary" data-act="restartRun">
-            <span>重 启 赌 局</span>
-          </button>
+          <div class="gameover-actions">
+            ${typeof onOpenRecords === 'function' ? '<button type="button" class="brass-btn" data-act="openRecords"><span>战 绩 簿</span></button>' : ''}
+            <button type="button" class="brass-btn brass-btn--primary" data-act="restartRun">
+              <span>重 启 赌 局</span>
+            </button>
+          </div>
         </div>
       </div>
     `;
+
+    backdrop.querySelector('[data-act="openRecords"]')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.playClick();
+      if (typeof onOpenRecords === 'function') onOpenRecords();
+    });
 
     backdrop.querySelector('[data-act="restartRun"]')?.addEventListener('click', (e) => {
       e.stopPropagation();

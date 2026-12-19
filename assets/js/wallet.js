@@ -551,6 +551,104 @@ class BeansWallet {
   }
 
   /**
+   * Merge per-game entitlements from an imported game save without overwriting other games.
+   */
+  mergeGameEntitlements(gameSlug, rawEntitlements) {
+    const slug = sanitizeSlug(gameSlug);
+    if (!slug || !rawEntitlements || typeof rawEntitlements !== "object") return false;
+
+    const current = this.state.entitlements[slug] ? { ...this.state.entitlements[slug] } : {};
+    let changed = false;
+
+    for (const [itemId, entry] of Object.entries(rawEntitlements)) {
+      const cleanId = sanitizeText(itemId, "", 64);
+      if (!cleanId || !entry || typeof entry !== "object") continue;
+      const prev = current[cleanId];
+      const nextCount = Math.max(prev?.count || 0, clampInt(entry.count, 1, 999_999));
+      const nextPerm = Boolean(prev?.permanent) || Boolean(entry.permanent);
+      const nextName = sanitizeText(entry.itemName, prev?.itemName || cleanId, 64);
+      const nextAt = Math.max(Number(prev?.purchasedAt) || 0, Number(entry.purchasedAt) || Date.now());
+      current[cleanId] = {
+        itemId: cleanId,
+        itemName: nextName,
+        count: nextCount,
+        permanent: nextPerm,
+        purchasedAt: nextAt,
+      };
+      changed = true;
+    }
+
+    if (!changed) return false;
+    this.state.entitlements[slug] = current;
+    this.saveAndNotify({
+      type: "import",
+      delta: 0,
+      reason: "导入存档解锁项",
+      gameSlug: slug,
+    });
+    return true;
+  }
+
+  /**
+   * Import a full wallet snapshot from a full-archive backup ("merge" or "replace").
+   */
+  importSnapshot(rawSnapshot, { mode = "merge" } = {}) {
+    if (!rawSnapshot || typeof rawSnapshot !== "object") return this.getSnapshot();
+    const incoming = normalizeState(rawSnapshot);
+    const prevBalance = this.state.balance;
+
+    if (mode === "replace") {
+      this.state = incoming;
+    } else {
+      const mergedEntitlements = cloneJson(this.state.entitlements);
+      for (const [slug, items] of Object.entries(incoming.entitlements)) {
+        if (!mergedEntitlements[slug]) mergedEntitlements[slug] = {};
+        for (const [itemId, entry] of Object.entries(items)) {
+          const prev = mergedEntitlements[slug][itemId];
+          mergedEntitlements[slug][itemId] = {
+            itemId,
+            itemName: prev?.itemName || entry.itemName,
+            count: Math.max(prev?.count || 0, entry.count || 1),
+            permanent: Boolean(prev?.permanent) || Boolean(entry.permanent),
+            purchasedAt: Math.max(prev?.purchasedAt || 0, entry.purchasedAt || 0),
+          };
+        }
+      }
+
+      const onceSet = new Set([...this.state.claimedOnceIds, ...incoming.claimedOnceIds]);
+      const seenLedger = new Set();
+      const mergedLedger = [...this.state.ledger, ...incoming.ledger]
+        .filter((item) => {
+          if (!item?.id || seenLedger.has(item.id)) return false;
+          seenLedger.add(item.id);
+          return true;
+        })
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        .slice(0, MAX_LEDGER_ENTRIES);
+
+      const nextBalance = Math.max(this.state.balance, incoming.balance);
+      this.state = {
+        version: 1,
+        balance: nextBalance,
+        totalEarned: Math.max(this.state.totalEarned, incoming.totalEarned, nextBalance),
+        totalSpent: Math.max(this.state.totalSpent, incoming.totalSpent),
+        freeClaimCount: Math.max(this.state.freeClaimCount, incoming.freeClaimCount),
+        claimedOnceIds: [...onceSet].slice(-MAX_ONCE_IDS),
+        entitlements: mergedEntitlements,
+        ledger: mergedLedger,
+      };
+    }
+
+    this.saveAndNotify({
+      type: "import",
+      delta: this.state.balance - prevBalance,
+      reason: mode === "replace" ? "覆盖恢复欢乐豆档案" : "合并导入欢乐豆档案",
+      gameSlug: "",
+    });
+    return this.getSnapshot();
+  }
+
+  /**
    * Reset local wallet back to starter balance (optional user action).
    */
   reset() {

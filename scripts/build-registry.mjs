@@ -245,6 +245,25 @@ function main() {
       ? meta.tags.map((t) => String(t).trim()).filter(Boolean)
       : [];
 
+    let saveMeta = null;
+    if (meta.save && typeof meta.save === "object" && !Array.isArray(meta.save)) {
+      const slots = {};
+      if (meta.save.slots && typeof meta.save.slots === "object" && !Array.isArray(meta.save.slots)) {
+        for (const [k, v] of Object.entries(meta.save.slots)) {
+          const cleanKey = String(k || "").trim().toLowerCase();
+          const cleanVal = String(v || "").trim().slice(0, 24);
+          if (/^[a-z0-9][a-z0-9_-]{0,31}$/.test(cleanKey) && cleanVal) {
+            slots[cleanKey] = cleanVal;
+          }
+        }
+      }
+      saveMeta = {
+        enabled: meta.save.enabled !== false,
+        summary: String(meta.save.summary || "").trim().slice(0, 120),
+        ...(Object.keys(slots).length > 0 ? { slots } : {}),
+      };
+    }
+
     const pkg = buildPackageManifest(slug, gameDir, errors);
 
     games.push({
@@ -260,6 +279,7 @@ function main() {
       cover: coverFile,
       ...(previewFile ? { preview: previewFile } : {}),
       tags,
+      ...(saveMeta ? { save: saveMeta } : {}),
       howToPlay: String(meta.howToPlay || "").trim(),
       controls,
       inspiration: {

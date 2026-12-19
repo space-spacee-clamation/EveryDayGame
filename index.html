@@ -110,6 +110,21 @@
         </button>
       </div>
 
+      <button
+        id="btn-save-top"
+        class="glass-pill glass-pill-icon js-save-trigger"
+        type="button"
+        data-save-tab="all"
+        aria-label="打开本地存档管理与备份"
+        title="本地存档管理与备份"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path>
+          <polyline points="17 21 17 13 7 13 7 21"></polyline>
+          <polyline points="7 3 7 8 15 8"></polyline>
+        </svg>
+      </button>
+
       <a
         class="glass-pill glass-pill-icon"
         href="https://github.com/space-spacee-clamation/EveryDayGame"
@@ -233,6 +248,21 @@
           <span class="wallet-pill-balance js-wallet-balance">1,000</span>
           <span class="wallet-pill-unit pill-label-hide-xs">豆</span>
           <span class="wallet-pill-plus" aria-hidden="true">+</span>
+        </button>
+
+        <button
+          id="btn-save-stage"
+          class="glass-pill js-save-trigger"
+          type="button"
+          data-save-tab="game"
+          title="管理本游戏存档 · 导出/导入文件与存档码"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+          <span class="pill-label-hide-xs">存档</span>
         </button>
 
         <button id="btn-stage-restart" class="glass-pill" type="button" title="重新开始">
@@ -504,6 +534,14 @@
         <span id="download-progress-text" class="download-progress-text">正在打包离线文件…</span>
       </div>
 
+      <label id="download-seed-wrap" class="download-seed-toggle" hidden>
+        <input id="chk-download-include-save" type="checkbox" checked />
+        <span class="download-seed-copy">
+          <strong>附带我当前的本地存档与已购解锁</strong>
+          <small id="download-seed-summary">打包进离线版作为初始进度，双击打开即可无缝续玩</small>
+        </span>
+      </label>
+
       <div class="download-options-grid">
         <div class="download-option-card is-recommended">
           <div class="download-option-head">
@@ -572,6 +610,148 @@
 
       <footer class="wallet-footer">
         <span>提示：下载 <code>.zip</code> 后请<strong>先完整解压缩</strong>再双击「点我直接玩.html」；推荐使用 Chrome / Edge / Safari / Firefox 打开（微信/QQ 内置预览可能会拦截本地脚本）。</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       FROSTED LOCAL SAVE MANAGER MODAL (Pure Client-Side Backup & Transfer)
+       ===================================================================== -->
+  <div id="save-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="save-modal-title">
+    <div class="modal-panel save-modal-panel glass-surface">
+      <header class="modal-header">
+        <div>
+          <p class="modal-eyebrow">LOCAL ARCHIVE · 纯本地存档管家 · 零云端上传</p>
+          <h2 id="save-modal-title" class="modal-title">本地存档管理</h2>
+        </div>
+        <button id="btn-save-close" class="glass-pill glass-pill-icon" type="button" aria-label="关闭存档管理 (Esc)" title="关闭 (Esc)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </header>
+
+      <div id="save-tabs" class="save-tabs" role="tablist" aria-label="存档视图切换">
+        <button id="btn-save-tab-game" class="save-tab-btn is-active" type="button" role="tab" aria-selected="true" data-save-panel="game">
+          当前游戏
+        </button>
+        <button id="btn-save-tab-all" class="save-tab-btn" type="button" role="tab" aria-selected="false" data-save-panel="all">
+          全站总档案
+        </button>
+      </div>
+
+      <div id="save-warning-banner" class="wallet-shortage-banner" hidden>
+        当前浏览器限制了本地存储自动写入，刷新或关闭页面后记录可能丢失，离开前请务必导出存档文件或复制存档码。
+      </div>
+
+      <!-- Inline Import Preview & Confirmation -->
+      <section id="save-import-preview" class="save-import-preview" hidden aria-label="导入存档确认">
+        <div class="save-import-head">
+          <strong id="save-import-title">准备导入存档</strong>
+          <span id="save-import-desc" class="save-import-desc"></span>
+        </div>
+        <div class="save-import-options">
+          <label class="save-radio-pill">
+            <input id="save-import-mode-merge" type="radio" name="save-import-mode" value="merge" checked />
+            <span>合并导入（保留较新存档）</span>
+          </label>
+          <label class="save-radio-pill">
+            <input id="save-import-mode-replace" type="radio" name="save-import-mode" value="replace" />
+            <span>完全覆盖</span>
+          </label>
+        </div>
+        <label id="save-import-reload-wrap" class="save-check-inline" hidden>
+          <input id="chk-save-import-reload" type="checkbox" checked />
+          <span>导入后重新加载当前游戏舞台使新存档立即生效</span>
+        </label>
+        <div class="save-import-actions">
+          <button id="btn-save-import-cancel" class="btn-secondary save-btn-sm" type="button">取消</button>
+          <button id="btn-save-import-confirm" class="btn-primary save-btn-sm" type="button">确认导入</button>
+        </div>
+      </section>
+
+      <!-- Panel 1: Current Active Game Save -->
+      <section id="save-panel-game" class="save-panel" role="tabpanel" aria-labelledby="btn-save-tab-game">
+        <div class="save-hero">
+          <div class="save-hero-info">
+            <span class="wallet-hero-label">当前作品本地存档</span>
+            <h3 id="save-game-name" class="save-hero-title">未打开作品</h3>
+            <p id="save-game-meta" class="save-hero-meta">0 个槽位 · 0 B / 512 KB</p>
+          </div>
+          <div class="save-hero-actions">
+            <button id="btn-save-game-export" class="btn-primary save-btn-sm" type="button">导出文件</button>
+            <button id="btn-save-game-copy-code" class="btn-secondary save-btn-sm" type="button">复制存档码</button>
+            <button id="btn-save-game-import-file" class="btn-secondary save-btn-sm" type="button">导入文件</button>
+          </div>
+        </div>
+
+        <div class="wallet-section">
+          <div class="wallet-section-head">
+            <h3 class="wallet-section-title">存档槽位明细</h3>
+            <button id="btn-save-game-clear" class="btn-link-quiet wallet-reset-btn" type="button">
+              清空本游戏存档
+            </button>
+          </div>
+          <div id="save-game-slots-list" class="save-list"></div>
+        </div>
+
+        <div class="wallet-section">
+          <div class="wallet-section-head">
+            <h3 class="wallet-section-title">通过存档码 / JSON 导入</h3>
+            <span class="wallet-section-sub">支持 EDGZ1 / EDGS1 存档码与 .edg-save.json</span>
+          </div>
+          <textarea
+            id="save-code-textarea"
+            class="save-code-textarea"
+            rows="2"
+            placeholder="粘贴单游戏存档码（EDGZ1:...）或 JSON 文本，也可点上方「复制存档码」生成"
+          ></textarea>
+          <div class="save-code-bar">
+            <span class="wallet-section-sub">与离线单文件版（按 Alt+Shift+S）完全互通</span>
+            <button id="btn-save-code-import" class="btn-secondary save-btn-sm" type="button">解析并导入</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Full-Site Archive Backup -->
+      <section id="save-panel-all" class="save-panel" role="tabpanel" aria-labelledby="btn-save-tab-all" hidden>
+        <div class="save-hero">
+          <div class="save-hero-info">
+            <span class="wallet-hero-label">全站本地档案总览</span>
+            <div class="wallet-hero-stats save-all-stats">
+              <span>已存档作品 <strong id="save-stat-games">0</strong> 款</span>
+              <span aria-hidden="true">·</span>
+              <span>槽位 <strong id="save-stat-slots">0</strong> 个</span>
+              <span aria-hidden="true">·</span>
+              <span>占用 <strong id="save-stat-bytes">0 B</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>欢乐豆 <strong id="save-stat-beans">1,000</strong></span>
+            </div>
+          </div>
+          <div class="save-hero-actions">
+            <button id="btn-save-all-export" class="btn-primary save-btn-sm" type="button">导出全站备份</button>
+            <button id="btn-save-all-import-file" class="btn-secondary save-btn-sm" type="button">导入备份 / 存档</button>
+          </div>
+        </div>
+
+        <div class="wallet-section">
+          <div class="wallet-section-head">
+            <h3 class="wallet-section-title">各作品本地存档</h3>
+            <span class="wallet-section-sub">全站备份含欢乐豆、永久解锁与全部作品存档</span>
+          </div>
+          <div id="save-all-games-list" class="save-list"></div>
+        </div>
+      </section>
+
+      <input
+        id="save-file-input"
+        type="file"
+        accept=".json,.edg-save.json,.edg-archive.json,application/json"
+        hidden
+      />
+
+      <footer class="wallet-footer">
+        <span>所有存档均保存在你的浏览器本地（<code>localStorage</code>），绝不上传服务器；导出 <code>.edg-save.json</code> 或 <code>.edg-archive.json</code> 即可跨设备或在离线单文件版间自由迁移。</span>
       </footer>
     </div>
   </div>

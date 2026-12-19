@@ -1,21 +1,105 @@
 import { CARDS, POOL_PRESETS, inspectPool } from './rules.js';
 import { renderTarotCardCanvas } from './art-assets.js';
 
-const STORAGE_KEY = 'skull-dice.pools.v1';
+const LEGACY_STORAGE_KEY = 'skull-dice.pools.v1';
+const SAVE_SLOT = 'pools';
+const SCHEMA_VERSION = 1;
 
 export class PoolEditor {
-  constructor() {
+  constructor({ onExternalChange } = {}) {
     this.custom = [];
     this.ids = POOL_PRESETS[0].ids;
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (Array.isArray(saved?.custom)) {
-        this.custom = saved.custom.filter(p => typeof p?.name === 'string' &&
-          p.name.trim() && p.name.length <= 16 && inspectPool(p.ids).valid);
+    this._loadFromStore({ migrateLegacy: true });
+
+    if (window.EDG?.save?.onChange) {
+      window.EDG.save.onChange(({ reason, slot }) => {
+        if (slot && slot !== SAVE_SLOT) return;
+        if (
+          reason === 'init' ||
+          reason === 'import' ||
+          reason === 'clear' ||
+          reason === 'remove' ||
+          reason === 'sync' ||
+          reason === 'seed_reset'
+        ) {
+          this._loadFromStore({ migrateLegacy: false });
+          onExternalChange?.();
+        }
+      });
+    }
+  }
+
+  _sanitizeSaved(saved) {
+    if (!saved || typeof saved !== 'object') return null;
+    const custom = Array.isArray(saved.custom)
+      ? saved.custom.filter(
+          p => typeof p?.name === 'string' && p.name.trim() && p.name.length <= 16 && inspectPool(p.ids).valid
+        )
+      : [];
+    const ids = inspectPool(saved.ids).valid ? saved.ids : POOL_PRESETS[0].ids;
+    return { ids, custom };
+  }
+
+  _applySaved(saved) {
+    const clean = this._sanitizeSaved(saved);
+    if (!clean) {
+      this.custom = [];
+      this.ids = POOL_PRESETS[0].ids;
+      return;
+    }
+    this.custom = clean.custom;
+    this.ids = clean.ids;
+  }
+
+  _buildSummary() {
+    const active = this.name;
+    return this.custom.length > 0
+      ? `当前：${active} · ${this.custom.length} 套自建预设`
+      : `当前：${active}`;
+  }
+
+  _loadFromStore({ migrateLegacy = false } = {}) {
+    const edgSave = window.EDG?.save;
+    if (edgSave) {
+      const saved = edgSave.get(SAVE_SLOT, {
+        schemaVersion: SCHEMA_VERSION,
+        fallback: null,
+      });
+      if (saved) {
+        this._applySaved(saved);
+        return;
       }
-      if (inspectPool(saved?.ids).valid) this.ids = saved.ids;
+      if (migrateLegacy) {
+        try {
+          const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+          if (legacyRaw) {
+            const legacyParsed = JSON.parse(legacyRaw);
+            const clean = this._sanitizeSaved(legacyParsed);
+            if (clean) {
+              this._applySaved(clean);
+              edgSave.migrateLegacyKey(LEGACY_STORAGE_KEY, SAVE_SLOT, {
+                schemaVersion: SCHEMA_VERSION,
+                label: '塔罗牌池',
+                summary: this._buildSummary(),
+                transform: raw => this._sanitizeSaved(raw),
+              });
+              return;
+            }
+          }
+        } catch {
+          // 隐私模式和损坏的旧档不影响本次游玩。
+        }
+      }
+      this._applySaved(null);
+      return;
+    }
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(LEGACY_STORAGE_KEY));
+      this._applySaved(saved);
     } catch {
       // 隐私模式和损坏的存档不影响本次游玩。
+      this._applySaved(null);
     }
   }
 
@@ -29,8 +113,18 @@ export class PoolEditor {
   }
 
   persist() {
+    const payload = { ids: this.ids, custom: this.custom };
+    const edgSave = window.EDG?.save;
+    if (edgSave) {
+      edgSave.set(SAVE_SLOT, payload, {
+        schemaVersion: SCHEMA_VERSION,
+        label: '塔罗牌池',
+        summary: this._buildSummary(),
+      });
+      return Boolean(edgSave.getStatus().persistent);
+    }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ids: this.ids, custom: this.custom }));
+      localStorage.setItem(LEGACY_STORAGE_KEY, JSON.stringify(payload));
       return true;
     } catch {
       return false;

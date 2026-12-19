@@ -11,7 +11,10 @@ import {
   CARDS,
   ITEMS,
   NARRATIVE,
-  evaluateSelection,
+  planDiceEdit,
+  planWaxClone,
+  transmuteDebuffToBuff,
+  describeCardLiveNote,
   getPlayerRoundModifiers,
   scoreHand,
   planOpponentTurn,
@@ -24,6 +27,7 @@ import { CGSceneEngine } from './cg-engine.js';
 import { audio } from './audio.js';
 import { GameUI } from './ui.js';
 import { PoolEditor } from './pool-editor.js';
+import { RecordsStore } from './records-store.js';
 
 // ============================================================================
 // Utilities
@@ -53,14 +57,41 @@ class SkullDiceGame {
     this.canvas = document.getElementById('webgl-stage');
     this.ui = new GameUI(document.getElementById('ui-root'));
 
-    this.pool = new PoolEditor();
+    this.pool = new PoolEditor({
+      onExternalChange: () => {
+        this.ui.setPoolName(this.pool.name);
+        this.records?.setActivePreset(this.pool.name);
+      },
+    });
+    this.records = new RecordsStore();
+    this.records.setActivePreset(this.pool.name);
+
     this.ui.onOpenPool = () => {
       this.ui.hideCardTooltip();
-      const dialog = this.pool.open(() => this.ui.setPoolName(this.pool.name));
+      this.records.pauseTimer();
+      const dialog = this.pool.open(() => {
+        this.ui.setPoolName(this.pool.name);
+        this.records.setActivePreset(this.pool.name);
+      });
       this.cg.paused = true;
       dialog.addEventListener('close', () => {
         this.cg.paused = false;
+        this.records.resumeTimer();
         if (document.activeElement?.matches('[data-util="pool"]')) document.activeElement.blur();
+      }, { once: true });
+    };
+    this.ui.onOpenRecords = () => {
+      this.ui.hideCardTooltip();
+      this.records.pauseTimer();
+      const dialog = this.records.openDialog({
+        currentPresetName: this.pool.name,
+        customPresets: this.pool.custom,
+      });
+      this.cg.paused = true;
+      dialog.addEventListener('close', () => {
+        this.cg.paused = false;
+        this.records.resumeTimer();
+        if (document.activeElement?.matches('[data-util="records"]')) document.activeElement.blur();
       }, { once: true });
     };
     this.ui.setPoolName(this.pool.name);
@@ -88,15 +119,20 @@ class SkullDiceGame {
     this.handIndex = 0;
     this.rerollsUsedThisRound = 0;
     this.handRerollsUsed = 0;
+    this.prevPatternRank = 0;
+    this.oppPrevPatternRank = 0;
+    this.doubleBuffsThisHand = false;
 
     // Draft State
     this.draftPool = [];
     this.pickedDraftIndices = [];
+    this.banishedDraftIndices = new Set();
     this._draftConfirmResolve = null;
 
     // Player Dice State
     this.currentDiceValues = [];
     this.specialDice = [];
+    this.currentDieTypes = [];
     this.selectedDiceIndices = [];
     this.diceInputLocked = true;
     this._playerHandResolve = null;
@@ -190,7 +226,8 @@ class SkullDiceGame {
 
   _bindHostAndGlobalEvents() {
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof Element && e.target.closest('[data-util="pool"]')) return;
+      if (e.target instanceof Element && e.target.closest('[data-util="pool"], [data-util="records"]')) return;
+      if (document.querySelector('dialog[open]')) return;
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         e.preventDefault();
       }
@@ -272,7 +309,11 @@ class SkullDiceGame {
 
       const onKeyDown = (e) => {
         if (done) return;
-        if (this.ui.rulesModalEl || (e.target instanceof Element && e.target.closest('[data-util="pool"]'))) return;
+        if (
+          this.ui.rulesModalEl ||
+          document.querySelector('dialog[open]') ||
+          (e.target instanceof Element && e.target.closest('[data-util="pool"], [data-util="records"]'))
+        ) return;
         if (e.code === 'Space' || e.code === 'Enter') {
           e.preventDefault();
           audio.unlock();
@@ -328,6 +369,7 @@ class SkullDiceGame {
     audio.startAmbience();
 
     this._resetRunState();
+    this.records.startRun(this.pool.name, { ante: 1, round: 1 });
     this._syncAllHud();
 
     // Push camera smoothly from distant void to the hero billiard table
@@ -372,6 +414,7 @@ class SkullDiceGame {
     this.cg.hideSkull();
 
     this._resetRunState();
+    this.records.startRun(this.pool.name, { ante: 1, round: 1 });
     this._syncAllHud();
 
     await this.cg.transitionCamera('TABLE_HERO', 800);
@@ -408,6 +451,11 @@ class SkullDiceGame {
     this.burnCardMode = false;
     this.shopBusy = false;
     this._touchShopFocusedKey = null;
+    this.prevPatternRank = 0;
+    this.oppPrevPatternRank = 0;
+    this.doubleBuffsThisHand = false;
+    this.banishedDraftIndices = new Set();
+    this.currentDieTypes = [];
   }
 
   _grantOpeningItems(ante, count) {
@@ -452,11 +500,16 @@ class SkullDiceGame {
       playerCards: this.playerCards,
       opponentCards: this.opponentCards,
       pickDebuffMode: this.pickDebuffMode,
-      onPickDebuff: (card, idx) => this._handlePickDebuffForPass(card, idx),
+      pickDebuffLabel: this.armedItemId === 'alchemist_flame' ? '炼' : '厄',
+      onPickDebuff: (card, idx) => this._handlePickDebuffForItem(card, idx),
       burnCardMode: this.burnCardMode,
       burnPrice: this.shopStock?.burn?.price ?? 5,
       onBurnCard: (card, origIdx) => this._handleBurnCardInShop(card, origIdx),
       onCancelBurn: () => this._setShopBurnMode(false),
+      describeCard: (card, owner) => describeCardLiveNote(card, {
+        cards: owner === 'opponent' ? this.opponentCards : this.playerCards,
+        prevPatternRank: owner === 'opponent' ? this.oppPrevPatternRank : this.prevPatternRank,
+      }),
     });
 
     const activeItemPhase =
@@ -471,6 +524,30 @@ class SkullDiceGame {
       activePhase: activeItemPhase,
       activeItemId: this.armedItemId,
       onUseItem: (item, idx) => this._handleUseItem(item, idx),
+      describeTarget: item => {
+        if (item.id === 'wax_mold') {
+          const plan = planWaxClone(this.currentDiceValues, this.selectedDiceIndices);
+          return plan.error ? plan.error : `拓印 ${plan.face} 点 → 本手新增 1 颗同点幽灵骰`;
+        }
+        if (item.id === 'bell_overdrive') {
+          if (this.doubleBuffsThisHand) return '本手双响神钟已生效';
+          const buffCount = this.playerCards.filter(c => c.kind === 'buff').length;
+          return buffCount > 0 ? `本手 ${buffCount} 张增益塔罗各触发两次` : '手中暂无增益塔罗可双响';
+        }
+        if (item.id === 'alchemist_flame') {
+          const debuffCount = this.playerCards.filter(c => c.kind === 'debuff').length;
+          return debuffCount > 0 ? `可选 ${debuffCount} 张厄咒炼为同稀有度增益` : '手中暂无厄咒可淬炼';
+        }
+        if (item.id === 'ash_banish') {
+          const remaining = this.draftPool.length - this.banishedDraftIndices.size;
+          return remaining > 1 ? '点选 1 张暗牌亮明并烧毁（双方均不得）' : '牌桌仅剩 1 张牌，无法烧毁';
+        }
+        const edit = planDiceEdit(item.id, this.currentDiceValues, this.selectedDiceIndices);
+        if (!edit) return '';
+        if (edit.error) return edit.error;
+        const before = this.selectedDiceIndices.map(i => this.currentDiceValues[i]);
+        return `${before.join('、')} → ${edit.faces.join('、')}`;
+      },
     });
   }
 
@@ -493,6 +570,11 @@ class SkullDiceGame {
     this.handIndex = 0;
     this.rerollsUsedThisRound = 0;
     this.handRerollsUsed = 0;
+    this.prevPatternRank = 0;
+    this.oppPrevPatternRank = 0;
+    this.doubleBuffsThisHand = false;
+    this.banishedDraftIndices = new Set();
+    this.currentDieTypes = [];
     this.armedItemIndex = null;
     this.armedItemId = null;
     this.pickDebuffMode = false;
@@ -541,6 +623,7 @@ class SkullDiceGame {
   async _runDraftPhase(token) {
     this.phase = 'draft_inspect';
     this.pickedDraftIndices = [];
+    this.banishedDraftIndices = new Set();
     this.draftPool = createDraftPool(this.roundConfig, Math.random, this.pool.ids);
     this._syncAllHud();
 
@@ -606,16 +689,19 @@ class SkullDiceGame {
     this._cancelArmedItem(false);
     this.cg.setCardInteractionMode('none');
 
-    const pickedSet = new Set(this.pickedDraftIndices);
+    const pickedSet = new Set(
+      this.pickedDraftIndices.filter((idx) => !this.banishedDraftIndices.has(idx))
+    );
     const takenCards = [];
     const leftCards = [];
     this.draftPool.forEach((card, idx) => {
+      if (this.banishedDraftIndices.has(idx)) return;
       const copy = { ...card, uid: makeInstanceId(card.id) };
       if (pickedSet.has(idx)) takenCards.push(copy);
       else leftCards.push(copy);
     });
 
-    await this.cg.resolveDraftPick(this.pickedDraftIndices, this.speedMult);
+    await this.cg.resolveDraftPick([...pickedSet], this.speedMult);
     if (this.isStale(token)) return;
 
     this.playerCards.push(...takenCards);
@@ -666,6 +752,17 @@ class SkullDiceGame {
           y,
           '窥视之镜'
         );
+      } else if (this.armedItemId === 'ash_banish') {
+        this.ui.showCardTooltip(
+          {
+            name: '黑蜡焚契',
+            kind: 'burn',
+            description: '点击这张背面牌，亮明真身后将其当场烧毁，双方皆不可得。',
+          },
+          x,
+          y,
+          '焚契黑蜡'
+        );
       }
       return;
     }
@@ -688,7 +785,9 @@ class SkullDiceGame {
 
   _handleDraftPickChange(indices) {
     if (this.phase !== 'draft_pick') return;
-    this.pickedDraftIndices = Array.isArray(indices) ? indices.slice() : [];
+    this.pickedDraftIndices = Array.isArray(indices)
+      ? indices.filter((idx) => !this.banishedDraftIndices.has(idx))
+      : [];
     audio.playDiceLock(this.pickedDraftIndices.length > 0);
     this._renderDraftPickBar();
   }
@@ -696,7 +795,7 @@ class SkullDiceGame {
   _renderDraftPickBar() {
     this.ui.showDraftPickControls({
       pickedCount: this.pickedDraftIndices.length,
-      totalCount: this.draftPool.length,
+      totalCount: Math.max(0, this.draftPool.length - this.banishedDraftIndices.size),
       onConfirm: () => {
         if (this.pickedDraftIndices.length < 1 || this.itemBusy) return;
         audio.playClick();
@@ -708,32 +807,70 @@ class SkullDiceGame {
   }
 
   async _handleCardPeekClick(index) {
-    if (this.phase !== 'draft_pick' || this.armedItemId !== 'peep_mirror' || this.itemBusy) return;
+    if (this.phase !== 'draft_pick' || this.itemBusy || this.banishedDraftIndices.has(index)) return;
     const card = this.draftPool[index];
     if (!card) return;
 
-    this.itemBusy = true;
-    this._consumeArmedItem();
-    this.cg.setCardInteractionMode('none');
-    audio.playItemUse();
-    this.cg.pulseTableLight(0xe6c373, 0.55);
-    this.speak(NARRATIVE.itemUse.peep_mirror, { mood: 'shocked' });
+    if (this.armedItemId === 'peep_mirror') {
+      this.itemBusy = true;
+      this._consumeArmedItem();
+      this.cg.setCardInteractionMode('none');
+      audio.playItemUse();
+      this.cg.pulseTableLight(0xe6c373, 0.55);
+      this.speak(NARRATIVE.itemUse.peep_mirror, { mood: 'shocked' });
 
-    // Show tooltip near center-top while the 3D card flips to reveal its face
-    this.ui.showCardTooltip(
-      card,
-      window.innerWidth * 0.58,
-      window.innerHeight * 0.34,
-      card.kind === 'buff' ? '镜中真身 · 增益' : '镜中真身 · 厄咒'
-    );
+      this.ui.showCardTooltip(
+        card,
+        window.innerWidth * 0.58,
+        window.innerHeight * 0.34,
+        card.kind === 'buff' ? '镜中真身 · 增益' : '镜中真身 · 厄咒'
+      );
 
-    await this.cg.peekDraftCard(index, 2500);
-    this.ui.hideCardTooltip();
-    this.itemBusy = false;
+      await this.cg.peekDraftCard(index, 2500);
+      this.ui.hideCardTooltip();
+      this.itemBusy = false;
 
-    if (this.phase === 'draft_pick') {
-      this.cg.setCardInteractionMode('pick');
-      this._syncAllHud();
+      if (this.phase === 'draft_pick') {
+        this.cg.setCardInteractionMode('pick');
+        this._syncAllHud();
+      }
+      return;
+    }
+
+    if (this.armedItemId === 'ash_banish') {
+      const remaining = this.draftPool.length - this.banishedDraftIndices.size;
+      if (remaining <= 1) {
+        this.ui.spawnFloatingPopup('牌桌至少需保留 1 张牌', 'neutral');
+        this._cancelArmedItem(true);
+        return;
+      }
+      this.itemBusy = true;
+      this._consumeArmedItem();
+      this.cg.setCardInteractionMode('none');
+      audio.playBurnCard();
+      this.cg.pulseTableLight(0xd9462f, 0.72);
+      this.ui.triggerFlash('#d9462f', 0.28);
+      this.speak(NARRATIVE.itemUse.ash_banish, { mood: 'angry' });
+
+      this.ui.showCardTooltip(
+        card,
+        window.innerWidth * 0.58,
+        window.innerHeight * 0.34,
+        card.kind === 'buff' ? '黑蜡已焚 · 增益' : '黑蜡已焚 · 厄咒'
+      );
+
+      this.banishedDraftIndices.add(index);
+      this.pickedDraftIndices = this.pickedDraftIndices.filter((i) => i !== index);
+      await this.cg.banishDraftCard(index, 950);
+      this.ui.hideCardTooltip();
+      this.ui.spawnFloatingPopup(`已烧毁「${card.name}」`, 'debuff');
+      this.itemBusy = false;
+
+      if (this.phase === 'draft_pick') {
+        this.cg.setCardInteractionMode('pick');
+        this._syncAllHud();
+        this._renderDraftPickBar();
+      }
     }
   }
 
@@ -766,6 +903,14 @@ class SkullDiceGame {
     await this.cg.presentSkull('opponent');
     if (this.isStale(token)) return;
 
+    const oppMods = getPlayerRoundModifiers(this.opponentCards);
+    let oppRerollsLeft = Math.max(
+      oppMods.minRerolls,
+      this.roundConfig.opponentHands * this.roundConfig.opponentRerollsPerHand + oppMods.extraRerolls
+    );
+    let oppRerollsUsedRound = 0;
+    this.oppPrevPatternRank = 0;
+
     for (let h = 0; h < this.roundConfig.opponentHands; h += 1) {
       if (this.isStale(token)) return;
 
@@ -780,13 +925,14 @@ class SkullDiceGame {
       let decision = planOpponentTurn({
         diceValues,
         cards: this.opponentCards,
-        canReroll: true,
+        canReroll: oppRerollsLeft > 0,
         ante: this.ante,
         round: this.round,
         handIndex: h,
+        prevPatternRank: this.oppPrevPatternRank,
       });
 
-      if (decision.action === 'reroll' && decision.rerollIndices.length > 0) {
+      if (decision.action === 'reroll' && decision.rerollIndices.length > 0 && oppRerollsLeft > 0) {
         // Visually demonstrate locking valuable dice (tutorial on R1!)
         this.speak(decision.thoughtLine, { mood: 'curious' });
         if (decision.lockIndices.length > 0) {
@@ -796,7 +942,9 @@ class SkullDiceGame {
         await this.sleep(this.roundConfig.isTutorialRound && h === 0 ? 880 : 480);
         if (this.isStale(token)) return;
 
+        oppRerollsLeft -= 1;
         oppRerollsUsed = 1;
+        oppRerollsUsedRound += 1;
         diceValues = await this.cg.rerollUnlockedDice({
           keepIndices: decision.lockIndices,
           owner: 'opponent',
@@ -811,6 +959,7 @@ class SkullDiceGame {
           ante: this.ante,
           round: this.round,
           handIndex: h,
+          prevPatternRank: this.oppPrevPatternRank,
         });
       }
 
@@ -833,8 +982,9 @@ class SkullDiceGame {
         cards: this.opponentCards,
         handIndex: h,
         totalHands: this.roundConfig.opponentHands,
-        rerollsUsed: oppRerollsUsed,
+        rerollsUsed: oppRerollsUsedRound,
         handRerollsUsed: oppRerollsUsed,
+        prevPatternRank: this.oppPrevPatternRank,
         isOpponent: true,
       });
 
@@ -844,6 +994,7 @@ class SkullDiceGame {
       });
       if (this.isStale(token)) return;
 
+      this.oppPrevPatternRank = result.pattern.rank;
       this.opponentScore += result.finalScore;
       this._syncAllHud();
 
@@ -879,7 +1030,12 @@ class SkullDiceGame {
       if (this.isStale(token)) return;
 
       this.handRerollsUsed = 0;
+      this.doubleBuffsThisHand = false;
       this.selectedDiceIndices = [];
+      this.currentDieTypes = [
+        ...Array(this.roundConfig.playerDiceCount).fill(null),
+        ...this.specialDice,
+      ];
       this.diceInputLocked = true;
       this._cancelArmedItem(false);
       this._syncAllHud();
@@ -918,7 +1074,6 @@ class SkullDiceGame {
       this._syncAllHud();
 
       const scoredIndices = this.selectedDiceIndices.slice().sort((a, b) => a - b);
-      const selectedValues = scoredIndices.map((idx) => this.currentDiceValues[idx]);
 
       await this.cg.arrangeDiceForScoring({
         scoredIndices,
@@ -927,17 +1082,7 @@ class SkullDiceGame {
       });
       if (this.isStale(token)) return;
 
-      const result = scoreHand({
-        selectedValues,
-        allValues: this.currentDiceValues,
-        selectedDieTypes: scoredIndices.map(index => this._dieType(index)),
-        cards: this.playerCards,
-        handIndex: this.handIndex,
-        totalHands: this.totalHandsThisRound,
-        rerollsUsed: this.rerollsUsedThisRound,
-        handRerollsUsed: this.handRerollsUsed,
-        isOpponent: false,
-      });
+      const result = this._scorePlayerSelection(scoredIndices);
 
       await this._playScoringSequence(result, scoredIndices, {
         isOpponent: false,
@@ -946,9 +1091,12 @@ class SkullDiceGame {
       if (this.isStale(token)) return;
 
       this.playerScore += result.finalScore;
+      this.prevPatternRank = result.pattern.rank;
+      this.doubleBuffsThisHand = false;
       if (result.finalScore > this.bestSingleHand) {
         this.bestSingleHand = result.finalScore;
       }
+      this.records.recordHandScore(result.finalScore, this.pool.name);
       this.handsLeft -= 1;
       this.handIndex += 1;
       this._syncAllHud();
@@ -977,7 +1125,12 @@ class SkullDiceGame {
   }
 
   _dieType(index) {
-    return this.specialDice[index - this.roundConfig.playerDiceCount];
+    const t = this.currentDieTypes[index];
+    return t && t !== 'wax_ghost' ? t : undefined;
+  }
+
+  _isWaxGhostDie(index) {
+    return this.currentDieTypes[index] === 'wax_ghost';
   }
 
   _handleDiceToggle(index, selected) {
@@ -1014,8 +1167,12 @@ class SkullDiceGame {
       this.ui.spawnFloatingPopup('重掷次数已尽', 'debuff');
       return;
     }
-    if (this.selectedDiceIndices.length >= this.currentDiceValues.length) {
-      this.ui.spawnFloatingPopup('请至少松开 1 颗骰子再重掷', 'neutral');
+    const ghostIndices = this.currentDiceValues
+      .map((_, i) => i)
+      .filter((i) => this._isWaxGhostDie(i));
+    const keepSet = new Set([...this.selectedDiceIndices, ...ghostIndices]);
+    if (keepSet.size >= this.currentDiceValues.length) {
+      this.ui.spawnFloatingPopup('请至少松开 1 颗可重掷骰子（蜡骰不可重掷）', 'neutral');
       return;
     }
 
@@ -1030,7 +1187,8 @@ class SkullDiceGame {
     this.ui.hideDiceActionBar();
     this._syncAllHud();
 
-    const keepIndices = this.selectedDiceIndices.slice();
+    const prevSelected = this.selectedDiceIndices.slice();
+    const keepIndices = [...keepSet].sort((a, b) => a - b);
     const token = this.runToken;
 
     this.currentDiceValues = await this.cg.rerollUnlockedDice({
@@ -1040,7 +1198,7 @@ class SkullDiceGame {
     });
     if (this.isStale(token)) return;
 
-    this.selectedDiceIndices = keepIndices;
+    this.selectedDiceIndices = prevSelected;
     this.cg.setDiceSelection(this.selectedDiceIndices, 'player');
 
     this.diceInputLocked = false;
@@ -1050,32 +1208,36 @@ class SkullDiceGame {
     this._refreshDiceActionBar();
   }
 
+  _scorePlayerSelection(indices) {
+    return scoreHand({
+      selectedValues: indices.map(i => this.currentDiceValues[i]),
+      allValues: this.currentDiceValues,
+      selectedDieTypes: indices.map(i => this._dieType(i)),
+      cards: this.playerCards,
+      handIndex: this.handIndex,
+      totalHands: this.totalHandsThisRound,
+      rerollsUsed: this.rerollsUsedThisRound,
+      handRerollsUsed: this.handRerollsUsed,
+      prevPatternRank: this.prevPatternRank,
+      doubleBuffs: this.doubleBuffsThisHand,
+    });
+  }
+
   _refreshDiceActionBar() {
     if (this.phase !== 'player_dice' || this.diceInputLocked) return;
     if (this.nudgeTargetIndex !== null) return;
 
-    const selectedValues = this.selectedDiceIndices.map((idx) => this.currentDiceValues[idx]);
-    const pattern = selectedValues.length > 0 ? evaluateSelection(selectedValues) : null;
-    let extraChips = 0;
-    let extraMult = 0;
-    for (const i of this.selectedDiceIndices) {
-      const die = SPECIAL_DICE[this._dieType(i)];
-      if (!die) continue;
-      extraChips += (die.chipsPerPip ?? 0) * this.currentDiceValues[i];
-      extraMult += die.mult ?? 0;
-    }
-    const specialHints = [];
-    if (extraChips) specialHints.push(`金骰 +${extraChips} 分`);
-    if (extraMult) specialHints.push(`冰骰 +${extraMult} 倍率`);
-
+    const preview = this._scorePlayerSelection(this.selectedDiceIndices);
+    const unlockedRerollable = this.currentDiceValues.some(
+      (_, i) => !this.selectedDiceIndices.includes(i) && !this._isWaxGhostDie(i)
+    );
     this.ui.showDiceActionBar({
-      pattern,
+      pattern: preview.pattern,
       selectedCount: this.selectedDiceIndices.length,
-      specialHints,
+      preview,
+      doubleBuffsActive: this.doubleBuffsThisHand,
       canScore: this.selectedDiceIndices.length > 0,
-      canReroll:
-        this.rerollsLeft > 0 &&
-        this.selectedDiceIndices.length < this.currentDiceValues.length,
+      canReroll: this.rerollsLeft > 0 && unlockedRerollable,
       handsLeft: this.handsLeft,
       rerollsLeft: this.rerollsLeft,
       onScore: () => {
@@ -1203,27 +1365,44 @@ class SkullDiceGame {
     if (this.armedItemIndex !== null) this._cancelArmedItem(true);
     audio.playClick();
 
-    // 1. Peep Mirror (draft_pick)
-    if (item.id === 'peep_mirror' && this.phase === 'draft_pick') {
+    // 1. Peep Mirror & Ash Banish (draft_pick)
+    if ((item.id === 'peep_mirror' || item.id === 'ash_banish') && this.phase === 'draft_pick') {
+      if (item.id === 'ash_banish' && this.draftPool.length - this.banishedDraftIndices.size <= 1) {
+        this.ui.spawnFloatingPopup('牌桌至少需保留 1 张牌', 'neutral');
+        return;
+      }
       this.armedItemIndex = index;
       this.armedItemId = item.id;
       this.cg.setCardInteractionMode('peek');
-      this.speak('窥视之镜已举起——点选一张暗面塔罗偷看真身。', { mood: 'curious' });
+      this.speak(
+        item.id === 'ash_banish'
+          ? '焚契黑蜡已燃——点选一张暗面塔罗，亮明真身后当场烧毁。'
+          : '窥视之镜已举起——点选一张暗面塔罗偷看真身。',
+        { mood: 'curious' }
+      );
       this._syncAllHud();
       return;
     }
 
-    // 2. Curse Pass (draft_pick or player_dice)
-    if (item.id === 'curse_pass') {
+    // 2. Curse Pass & Alchemist Flame (draft_pick or player_dice)
+    if (item.id === 'curse_pass' || item.id === 'alchemist_flame') {
       const hasDebuff = this.playerCards.some((c) => c.kind === 'debuff');
       if (!hasDebuff) {
-        this.ui.spawnFloatingPopup('手中暂无厄咒可转赠', 'neutral');
+        this.ui.spawnFloatingPopup(
+          item.id === 'alchemist_flame' ? '手中暂无厄咒可淬炼' : '手中暂无厄咒可转赠',
+          'neutral'
+        );
         return;
       }
       this.armedItemIndex = index;
       this.armedItemId = item.id;
       this.pickDebuffMode = true;
-      this.speak('移祸江东——在左下角点选一张厄咒牌塞给对面。', { mood: 'shocked' });
+      this.speak(
+        item.id === 'alchemist_flame'
+          ? '淬厄圣火已燃——在左下角点选 1 张厄咒牌，炼为同稀有度增益塔罗。'
+          : '移祸江东——在左下角点选一张厄咒牌塞给对面。',
+        { mood: 'shocked' }
+      );
       this._syncAllHud();
       return;
     }
@@ -1241,8 +1420,44 @@ class SkullDiceGame {
       return;
     }
 
-    if (item.id === 'red_ink' || item.id === 'reverse_seal' || item.id === 'loaded_six' || SPECIAL_DICE[item.id]) {
-      await this._useDiceRelic(item, index);
+    // 3.5 Bell Overdrive (player_dice — instant!)
+    if (item.id === 'bell_overdrive' && this.phase === 'player_dice' && !this.diceInputLocked) {
+      if (this.doubleBuffsThisHand) {
+        this.ui.spawnFloatingPopup('本手双响神钟已生效', 'neutral');
+        return;
+      }
+      if (!this.playerCards.some((c) => c.kind === 'buff')) {
+        this.ui.spawnFloatingPopup('手中暂无增益塔罗可双响', 'neutral');
+        return;
+      }
+      this.playerItems.splice(index, 1);
+      this.doubleBuffsThisHand = true;
+      audio.playItemUse();
+      audio.playBuffTrigger();
+      this.cg.pulseTableLight(0xf5c865, 0.95);
+      this.cg.addScreenShake(0.28);
+      this.ui.triggerFlash('#f5c865', 0.25);
+      this.ui.spawnFloatingPopup('双响神钟 · 本手增益×2次', 'gold');
+      this.speak(NARRATIVE.itemUse.bell_overdrive, { mood: 'shocked' });
+      this._syncAllHud();
+      this._refreshDiceActionBar();
+      return;
+    }
+
+    // 3.6 Wax Mold (player_dice — clone 1 selected die for this hand!)
+    if (item.id === 'wax_mold' && this.phase === 'player_dice' && !this.diceInputLocked) {
+      const plan = planWaxClone(this.currentDiceValues, this.selectedDiceIndices);
+      if (plan.error) {
+        this.ui.spawnFloatingPopup(plan.error, 'neutral');
+        return;
+      }
+      await this._useWaxMold(item, index, plan);
+      return;
+    }
+
+    const edit = planDiceEdit(item.id, this.currentDiceValues, this.selectedDiceIndices);
+    if (edit || item.id === 'loaded_six' || SPECIAL_DICE[item.id]) {
+      await this._useDiceRelic(item, index, edit);
       return;
     }
 
@@ -1278,6 +1493,7 @@ class SkullDiceGame {
 
       // Re-simulate opponent's 2 hands cleanly under current rules & cards
       let nextOppTotal = this.roundConfig.opponentFloor;
+      let simPrevRank = 0;
       for (let h = 0; h < this.roundConfig.opponentHands; h += 1) {
         const vals = Array.from(
           { length: this.roundConfig.opponentDiceCount },
@@ -1290,6 +1506,7 @@ class SkullDiceGame {
           ante: this.ante,
           round: this.round,
           handIndex: h,
+          prevPatternRank: simPrevRank,
         });
         const scoredVals = (plan.selectedIndices.length ? plan.selectedIndices : vals.map((_, i) => i)).map(
           (i) => vals[i]
@@ -1301,10 +1518,13 @@ class SkullDiceGame {
           handIndex: h,
           totalHands: this.roundConfig.opponentHands,
           rerollsUsed: 0,
+          prevPatternRank: simPrevRank,
           isOpponent: true,
         });
+        simPrevRank = res.pattern.rank;
         nextOppTotal += res.finalScore;
       }
+      this.oppPrevPatternRank = simPrevRank;
 
       this.opponentScore = nextOppTotal;
       const diff = nextOppTotal - oldScore;
@@ -1322,16 +1542,45 @@ class SkullDiceGame {
     }
   }
 
-  async _useDiceRelic(item, index) {
-    const selected = this.selectedDiceIndices;
-    const isInk = item.id === 'red_ink';
-    const special = SPECIAL_DICE[item.id];
-    if (isInk && (selected.length !== 1 || this.currentDiceValues[selected[0]] === 4)) {
-      this.ui.spawnFloatingPopup('先选一颗非红四的骰子', 'neutral');
-      return;
+  async _useWaxMold(item, index, plan) {
+    this.itemBusy = true;
+    this.diceInputLocked = true;
+    this.playerItems.splice(index, 1);
+    this.cg.setDiceInteractive(false);
+    this.cg.setSkullInteractive(false);
+    this.ui.hideDiceActionBar();
+    this._syncAllHud();
+    audio.playItemUse();
+    const token = this.runToken;
+
+    this.cg.pulseTableLight(0xf2d4a2, 0.85);
+    this.speak(NARRATIVE.itemUse.wax_mold, { mood: 'shocked' });
+    const newIndex = this.currentDiceValues.length;
+    this.currentDieTypes.push('wax_ghost');
+    this.currentDiceValues = await this.cg.addClonedDie(plan.sourceIndex, plan.face, 0xf2d4a2, this.speedMult);
+    if (this.isStale(token)) return;
+
+    if (!this.selectedDiceIndices.includes(newIndex)) {
+      this.selectedDiceIndices.push(newIndex);
+      this.selectedDiceIndices.sort((a, b) => a - b);
     }
-    if (item.id === 'reverse_seal' && !selected.length) {
-      this.ui.spawnFloatingPopup('先选中要翻面的骰子', 'neutral');
+    this.cg.pulseDie(newIndex, 1.3);
+    this.cg.setDiceSelection(this.selectedDiceIndices, 'player');
+    this.ui.spawnFloatingPopup(`拓印 ${plan.face} 点幽灵骰`, 'gold');
+
+    this.diceInputLocked = false;
+    this.itemBusy = false;
+    this.cg.setDiceInteractive(true);
+    this.cg.setSkullInteractive(this.rerollsLeft > 0);
+    this._syncAllHud();
+    this._refreshDiceActionBar();
+  }
+
+  async _useDiceRelic(item, index, edit) {
+    const selected = this.selectedDiceIndices;
+    const special = SPECIAL_DICE[item.id];
+    if (edit?.error) {
+      this.ui.spawnFloatingPopup(edit.error, 'neutral');
       return;
     }
     if (special && this.currentDiceValues.length >= 9) {
@@ -1354,6 +1603,7 @@ class SkullDiceGame {
       this.speak(`${special.name}入盅。本轮选它出分，${special.effect}。`, { mood: 'shocked' });
       const newIndex = this.currentDiceValues.length;
       this.specialDice.push(item.id);
+      this.currentDieTypes.push(item.id);
       this.currentDiceValues = await this.cg.addSpecialDie(special.color, this.speedMult);
       selected.push(newIndex);
       this.cg.pulseDie(newIndex, 1.3);
@@ -1367,9 +1617,11 @@ class SkullDiceGame {
       this.currentDiceValues.fill(6);
       this.selectedDiceIndices = this.currentDiceValues.map((_, i) => i);
     } else {
-      this.cg.pulseTableLight(isInk ? 0xd93832 : 0xb799ff, 0.65);
-      await Promise.all(selected.map(async i => {
-        const face = isInk ? 4 : 7 - this.currentDiceValues[i];
+      const line = NARRATIVE.itemUse[item.id];
+      if (line) this.speak(line, { mood: 'curious' });
+      this.cg.pulseTableLight(edit.faces.includes(4) ? 0xd93832 : 0xb799ff, 0.65);
+      await Promise.all(selected.map(async (i, slot) => {
+        const face = edit.faces[slot];
         await this.cg.setDieFaceValue(i, face);
         this.currentDiceValues[i] = face;
       }));
@@ -1418,21 +1670,59 @@ class SkullDiceGame {
     });
   }
 
-  _handlePickDebuffForPass(card, cardIdx) {
+  _handlePickDebuffForItem(card, cardIdx) {
     if (!this.pickDebuffMode || !card || card.kind !== 'debuff') return;
+    const modeItemId = this.armedItemId;
+    const beforeMods = getPlayerRoundModifiers(this.playerCards);
     const [removed] = this.playerCards.splice(cardIdx, 1);
     if (!removed) return;
 
-    this.opponentCards.push(removed);
-    this._consumeArmedItem();
-    this.pickDebuffMode = false;
+    if (modeItemId === 'alchemist_flame') {
+      const gained = transmuteDebuffToBuff(removed, this.pool.ids, this.playerCards);
+      if (gained) {
+        this.playerCards.splice(cardIdx, 0, { ...gained, uid: makeInstanceId(gained.id) });
+      }
+      this._consumeArmedItem();
+      this.pickDebuffMode = false;
 
-    audio.playItemUse();
-    audio.playDebuffTrigger();
-    this.cg.pulseTableLight(0xc93530, 0.65);
-    this.ui.spawnFloatingPopup(`「${removed.name}」已塞给对面！`, 'buff');
-    this.speak(NARRATIVE.itemUse.curse_pass, { mood: 'angry' });
+      const afterMods = getPlayerRoundModifiers(this.playerCards);
+      const rerollDelta = afterMods.extraRerolls - beforeMods.extraRerolls;
+      if (rerollDelta !== 0) {
+        this.rerollsLeft = Math.max(0, this.rerollsLeft + rerollDelta);
+      }
+
+      audio.playItemUse();
+      audio.playBuffTrigger();
+      this.cg.pulseTableLight(0xf3c867, 0.85);
+      this.ui.triggerFlash('#f3c867', 0.24);
+      this.ui.spawnFloatingPopup(
+        gained ? `「${removed.name}」炼成「${gained.name}」！` : `已焚毁「${removed.name}」`,
+        'gold'
+      );
+      this.speak(NARRATIVE.itemUse.alchemist_flame, { mood: 'shocked' });
+    } else {
+      this.opponentCards.push(removed);
+      this._consumeArmedItem();
+      this.pickDebuffMode = false;
+
+      const afterMods = getPlayerRoundModifiers(this.playerCards);
+      const rerollDelta = afterMods.extraRerolls - beforeMods.extraRerolls;
+      if (rerollDelta !== 0) {
+        this.rerollsLeft = Math.max(0, this.rerollsLeft + rerollDelta);
+      }
+
+      audio.playItemUse();
+      audio.playDebuffTrigger();
+      this.cg.pulseTableLight(0xc93530, 0.65);
+      this.ui.spawnFloatingPopup(`「${removed.name}」已塞给对面！`, 'buff');
+      this.speak(NARRATIVE.itemUse.curse_pass, { mood: 'angry' });
+    }
+
+    if (this.phase === 'player_dice' && !this.diceInputLocked) {
+      this.cg.setSkullInteractive(this.rerollsLeft > 0);
+    }
     this._syncAllHud();
+    this._refreshDiceActionBar();
   }
 
   _consumeArmedItem() {
@@ -1443,20 +1733,16 @@ class SkullDiceGame {
     this.armedItemId = null;
     this.pickDebuffMode = false;
     this.nudgeTargetIndex = null;
-    this.shopStock = null;
-    this.burnCardMode = false;
-    this.shopBusy = false;
-    this._touchShopFocusedKey = null;
   }
 
   _cancelArmedItem(restoreUI = true) {
-    const wasPeek = this.armedItemId === 'peep_mirror';
+    const wasDraftTarget = this.armedItemId === 'peep_mirror' || this.armedItemId === 'ash_banish';
     this.armedItemIndex = null;
     this.armedItemId = null;
     this.pickDebuffMode = false;
     this.nudgeTargetIndex = null;
 
-    if (wasPeek && this.phase === 'draft_pick') {
+    if (wasDraftTarget && this.phase === 'draft_pick') {
       this.cg.setCardInteractionMode('pick');
     }
     this.ui.hideNudgeControls();
@@ -1482,6 +1768,14 @@ class SkullDiceGame {
     if (won) {
       this.totalWins += 1;
       this.gold += rewardGold;
+      this.records.recordRoundOutcome({
+        won: true,
+        ante: this.ante,
+        round: this.round,
+        roundScore: this.playerScore,
+        runWins: this.totalWins,
+        presetName: this.pool.name,
+      });
       this._syncAllHud();
 
       audio.playScoreBoom(4);
@@ -1517,6 +1811,14 @@ class SkullDiceGame {
       }
     } else {
       this.phase = 'gameover';
+      this.records.recordRoundOutcome({
+        won: false,
+        ante: this.ante,
+        round: this.round,
+        roundScore: this.playerScore,
+        runWins: this.totalWins,
+        presetName: this.pool.name,
+      });
       audio.playDebuffTrigger();
       audio.playLampSwitch();
       this.cg.pulseTableLight(0xa82420, 0.75);
@@ -1536,11 +1838,15 @@ class SkullDiceGame {
       });
       if (this.isStale(token)) return;
 
+      const snapshot = this.records.getSnapshot();
       this.ui.showGameOver({
         ante: this.ante,
         round: this.round,
         totalWins: this.totalWins,
         bestSingleHand: this.bestSingleHand,
+        recordsSnapshot: snapshot,
+        presetName: this.pool.name,
+        onOpenRecords: () => this.ui.onOpenRecords?.(),
         onRestart: () => this._restartRun(),
       });
     }

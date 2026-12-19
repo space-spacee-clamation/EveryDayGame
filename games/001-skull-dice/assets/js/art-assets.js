@@ -2265,6 +2265,18 @@ const SEAL_PATHS = {
   broken_crown: 'M-70 62L-116 -65L-43 -22L0 -105L43 -22L116 -65L70 62ZM-70 88H70M25 -115L-24 6L11 -1L-24 115',
   heavy_toll: 'M-122 23L-68 75H68L122 23ZM0 20V-116L74 -6H0L-74 -6L0 -83M-116 101Q-56 84 0 101T116 101',
   eclipse: 'M-20 -109A112 112 0 1 0 105 41A97 97 0 0 1 -20 -109ZM60 -98V-2M12 -50H108',
+  step_ladder: 'M-104 96H104M-88 96V48H-28V0H32V-48H88V96M0 -62V-122M-24 -94L0 -122L24 -94',
+  covenant_tally: 'M-82 -104H82V104H-82ZM-50 -52H50M-50 -16H50M-50 20H50M-50 56H20M44 40L64 60M64 40L44 60',
+  scarlet_tide: 'M-116 58Q-58 8 0 58T116 58M-104 12Q-52 -36 0 12T104 12M-86 -34Q-43 -78 0 -34T86 -34M0 -116V-72',
+  pain_furnace: 'M-84 18H84L62 94H-62ZM-104 18H104M-44 94L-62 118M44 94L62 118M0 8Q-58 -22 -28 -78Q-4 -52 0 -118Q4 -52 28 -78Q58 -22 0 8Z',
+  astral_resonance: 'M0 -118L102 58H-102ZM0 118L102 -58H-102ZM-96 0A96 42 0 1 0 96 0A96 42 0 1 0 -96 0',
+  mirror_chime: 'M0 -122V122M-22 -84Q-108 0 -22 84M22 -84Q108 0 22 84M-54 -46Q-94 0 -54 46M54 -46Q94 0 54 46',
+  cold_streak: 'M-96 -74H-34V-24H28V26H96M-72 54H72M0 10V116M-26 84L0 116L26 84',
+  odd_tax: 'M-92 -88H92M-74 -88V96M74 -88V96M-36 -40V52M0 -52V64M36 -40V52M-64 46L64 -46',
+  reroll_curse: 'M78 -24A82 82 0 1 0 56 64M84 -74L78 -24L28 -30M-94 94L94 -94',
+  low_scorn: 'M-112 -46Q0 42 112 -46M-84 -78H84M0 4V98M-40 60L0 98L40 60M-64 114H64',
+  curse_resonator: 'M0 -24A24 24 0 1 0 0 24A24 24 0 1 0 0 -24M0 -24V-120M-22 -84L0 -62L22 -84M21 12L104 60M82 22L74 42L96 48M-21 12L-104 60M-82 22L-74 42L-96 48',
+  crimson_void: 'M-44 -44A52 52 0 1 0 44 44A52 52 0 1 0 -44 -44M-104 -104L104 104M104 -104L-104 104',
 };
 
 function drawSeal(ctx, motif, kind, x, y) {
@@ -2302,6 +2314,16 @@ function drawSeal(ctx, motif, kind, x, y) {
   }
   if (motif === 'twin_shadow') {
     for (const dir of [-1, 1]) drawFourPointStar(ctx, 40 * dir, 51 * dir, 32, 14, glow);
+  }
+  if (motif === 'astral_resonance') {
+    drawEtchedIsoDie(ctx, 0, 0, 56, { topVal: 6, glowColor: glow });
+  }
+  if (motif === 'crimson_void') {
+    drawEtchedIsoDie(ctx, -46, -42, 46, { topVal: 4, glowColor: glow });
+    drawEtchedIsoDie(ctx, 46, 42, 46, { topVal: 6, glowColor: glow });
+  }
+  if (motif === 'mirror_chime') {
+    drawFourPointStar(ctx, 0, 0, 34, 14, '#fff0b9', glow);
   }
   ctx.restore();
 }
@@ -3732,11 +3754,240 @@ export function getItemEmblemDataURL(iconMotif) {
     curse_pass: 'rgba(232, 62, 52, 0.25)',
     force_reroll: 'rgba(244, 152, 72, 0.24)',
     extra_skull: 'rgba(166, 224, 152, 0.22)',
+    even_pliers: 'rgba(255, 110, 48, 0.26)',
+    gap_compass: 'rgba(56, 226, 188, 0.22)',
+    echo_die: 'rgba(190, 140, 255, 0.28)',
+    bone_seal: 'rgba(199, 32, 35, 0.30)',
+    ash_banish: 'rgba(217, 70, 47, 0.28)',
+    wax_mold: 'rgba(242, 212, 162, 0.28)',
+    alchemist_flame: 'rgba(245, 200, 101, 0.30)',
+    bell_overdrive: 'rgba(255, 214, 108, 0.32)',
   };
   drawItemMedallionBase(ctx, size, accentMap[key] || 'rgba(212, 174, 102, 0.2)');
 
   ctx.save();
   switch (key) {
+    case 'bone_seal': {
+      ctx.translate(cx, cy + 8);
+      ctx.rotate(0.36);
+      const brass = ctx.createLinearGradient(-30, 0, 30, 0);
+      brass.addColorStop(0, '#86502a');
+      brass.addColorStop(0.38, '#ffe299');
+      brass.addColorStop(0.72, '#af702d');
+      brass.addColorStop(1, '#ffcf71');
+      ctx.fillStyle = brass;
+      ctx.strokeStyle = '#411d12';
+      ctx.lineWidth = 3;
+      const handle = new Path2D('M-31 7 L-31 -6 Q-7 -16 -9 -29 L-16 -45 Q-19 -62 0 -62 Q19 -62 16 -45 L9 -29 Q7 -16 31 -6 L31 7 Z');
+      ctx.fill(handle);
+      ctx.stroke(handle);
+      ctx.strokeStyle = '#ffdb8d';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(-12, -29);
+      ctx.lineTo(12, -29);
+      ctx.stroke();
+      const wax = new Path2D('M-38 10 Q-41 0 -27 -1 Q-18 -12 -6 -7 Q9 -13 21 -5 Q41 -5 39 14 Q45 29 30 34 Q25 49 11 43 Q-4 52 -16 44 Q-33 48 -36 30 Q-47 24 -38 10 Z');
+      ctx.fillStyle = '#930d1b';
+      ctx.fill(wax);
+      ctx.strokeStyle = '#ec5140';
+      ctx.lineWidth = 3;
+      ctx.stroke(wax);
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 28, 19, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#560f15';
+      ctx.fill();
+      ctx.strokeStyle = '#cb322e';
+      ctx.stroke();
+      ctx.fillStyle = '#ffe3a7';
+      ctx.fill(new Path2D('M-13 15 C-23 12 -19 3 -12 9 C-7 5 -3 11 -7 15 L7 15 C3 11 7 5 12 9 C19 3 23 12 13 15 Q24 23 14 26 Q10 31 7 22 H-7 Q-10 31 -14 26 Q-24 23 -13 15 Z'));
+      break;
+    }
+    case 'even_pliers': {
+      // Ivory jaws clasp a red four, the shared midpoint of 2 and 6.
+      ctx.translate(cx, cy);
+      ctx.rotate(0.24);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.scale(side, 1);
+        const arm = new Path2D('M-30 44 Q-29 20 0 1 L26 -18 Q34 -27 20 -41');
+        for (const [ink, width] of [['#231209', 18], ['#b78540', 14], ['#ffe0a4', 8]]) {
+          ctx.strokeStyle = ink;
+          ctx.lineWidth = width;
+          ctx.stroke(arm);
+        }
+        ctx.strokeStyle = '#bc4332';
+        ctx.lineWidth = 10;
+        ctx.stroke(new Path2D('M-30 44 Q-28 28 -18 20'));
+        drawDiamond(ctx, -30, 44, 6, 6, '#ffd47c', '#44240e', 1.2);
+        ctx.restore();
+      }
+      drawRoundedRectPath(ctx, -16, -50, 32, 32, 5);
+      ctx.fillStyle = '#ffe7c3';
+      ctx.fill();
+      ctx.strokeStyle = '#9d6130';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      for (const x of [-7, 7]) {
+        for (const y of [-41, -27]) {
+          ctx.beginPath();
+          ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#be2617';
+          ctx.fill();
+        }
+      }
+      drawDiamond(ctx, 0, 1, 13, 13, '#972617', '#ffd789', 3);
+      drawDiamond(ctx, 0, 1, 5, 5, '#ffbb64', null);
+      break;
+    }
+    case 'gap_compass': {
+      // Six marks around the dial, with the needle pointing into the empty notch.
+      ctx.translate(cx, cy + 4);
+      ctx.strokeStyle = '#dcac58';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, -51, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#092b28';
+      ctx.beginPath();
+      ctx.arc(0, 0, 45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        ctx.rotate(Math.PI / 3);
+        if (i !== 0) drawDiamond(ctx, 0, -35, 4, 7, '#f3cd80', null);
+      }
+      ctx.rotate(Math.PI / 3);
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = '#56ffd2';
+      ctx.fillStyle = '#80ffdf';
+      ctx.fill(new Path2D('M0 -41 L11 0 L-11 0 Z'));
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e6d7b2';
+      ctx.fill(new Path2D('M0 30 L11 0 L-11 0 Z'));
+      drawDiamond(ctx, 0, 0, 9, 9, '#242219', '#ffcf77', 3);
+      break;
+    }
+    case 'echo_die': {
+      drawEtchedIsoDie(ctx, cx, cy, 33, {
+        topVal: 1, leftVal: 3, rightVal: 2, tint: '#ebdcff',
+        shadeLeft: '#be8cff', shadeRight: '#784bb7', glowColor: '#be8cff',
+      });
+      ctx.lineCap = 'round';
+      for (const angle of [0, Math.PI]) {
+        for (const radius of [40, 54]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, angle - 0.58, angle + 0.58);
+          ctx.strokeStyle = radius === 40 ? '#f4e3ff' : '#be8cff';
+          ctx.lineWidth = radius === 40 ? 6 : 4;
+          ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'ash_banish': {
+      // Burning black-wax candle sealing & incinerating a dark tarot corner
+      ctx.translate(cx, cy + 8);
+      ctx.save();
+      ctx.rotate(-0.18);
+      drawRoundedRectPath(ctx, -38, -32, 42, 58, 4);
+      ctx.fillStyle = '#241816';
+      ctx.fill();
+      ctx.strokeStyle = '#9c7848';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      ctx.restore();
+      // Obsidian wax cylinder
+      drawRoundedRectPath(ctx, -2, -14, 34, 48, 5);
+      ctx.fillStyle = '#1b161a';
+      ctx.fill();
+      ctx.strokeStyle = '#d9462f';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      // Dripping crimson wax & black flame
+      ctx.shadowColor = '#ff5738';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = '#e0422b';
+      ctx.fill(new Path2D('M15 -14 Q-2 -34 15 -58 Q32 -34 15 -14 Z'));
+      ctx.fillStyle = '#ffd080';
+      ctx.fill(new Path2D('M15 -18 Q7 -32 15 -44 Q23 -32 15 -18 Z'));
+      ctx.shadowBlur = 0;
+      drawFourPointStar(ctx, -24, -30, 12, 4, '#ff6844', '#ffe2a6');
+      break;
+    }
+    case 'wax_mold': {
+      // Twin ivory-gold ghost die emerging from a warm wax seal mold
+      drawEtchedIsoDie(ctx, cx - 18, cy + 8, 30, {
+        topVal: 4, leftVal: 2, rightVal: 5, tint: '#fff1d4',
+        shadeLeft: '#c9a672', shadeRight: '#8a693f', glowColor: '#f2d4a2',
+      });
+      ctx.save();
+      ctx.globalAlpha = 0.88;
+      drawEtchedIsoDie(ctx, cx + 20, cy - 10, 30, {
+        topVal: 4, leftVal: 2, rightVal: 5, tint: '#fff9ea',
+        shadeLeft: '#f5d9a6', shadeRight: '#b8945e', glowColor: '#ffe7b3',
+      });
+      ctx.restore();
+      drawFourPointStar(ctx, cx + 24, cy - 38, 13, 5, '#ffe7a6', '#ffffff');
+      break;
+    }
+    case 'alchemist_flame': {
+      // Crucible chalice turning crimson curse flame into golden starlight
+      ctx.translate(cx, cy + 10);
+      ctx.fillStyle = '#6f4c28';
+      ctx.strokeStyle = '#f2cc7c';
+      ctx.lineWidth = 3;
+      const bowl = new Path2D('M-36 -6 H36 L24 26 H-24 Z');
+      ctx.fill(bowl);
+      ctx.stroke(bowl);
+      ctx.fillRect(-20, 26, 40, 8);
+      ctx.strokeRect(-20, 26, 40, 8);
+      ctx.shadowColor = '#f5c865';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#d93d32';
+      ctx.fill(new Path2D('M0 -6 Q-34 -24 -12 -54 Q0 -36 0 -64 Q12 -36 22 -48 Q34 -22 0 -6 Z'));
+      ctx.fillStyle = '#ffe184';
+      ctx.fill(new Path2D('M0 -10 Q-18 -26 0 -54 Q18 -26 0 -10 Z'));
+      ctx.shadowBlur = 0;
+      drawFourPointStar(ctx, 0, -48, 15, 6, '#96f7a8', '#fff7cc');
+      break;
+    }
+    case 'bell_overdrive': {
+      // Golden resonance bell with double concentric shockwaves
+      ctx.translate(cx, cy + 4);
+      ctx.shadowColor = '#ffd56a';
+      ctx.shadowBlur = 14;
+      const bellGrad = ctx.createLinearGradient(-28, -32, 28, 32);
+      bellGrad.addColorStop(0, '#9c6c2c');
+      bellGrad.addColorStop(0.5, '#ffe59c');
+      bellGrad.addColorStop(1, '#a9742c');
+      ctx.fillStyle = bellGrad;
+      ctx.strokeStyle = '#3a220c';
+      ctx.lineWidth = 2.8;
+      const bell = new Path2D('M-34 26 Q-24 14 -24 -12 A24 24 0 0 1 24 -12 Q24 14 34 26 Z');
+      ctx.fill(bell);
+      ctx.stroke(bell);
+      ctx.beginPath();
+      ctx.arc(0, 32, 8, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffdf88';
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.lineCap = 'round';
+      for (const dir of [-1, 1]) {
+        for (const r of [36, 48]) {
+          ctx.beginPath();
+          ctx.arc(0, -4, r, dir > 0 ? -0.6 : Math.PI - 0.6, dir > 0 ? 0.6 : Math.PI + 0.6);
+          ctx.strokeStyle = r === 36 ? '#fff2b6' : '#f2b84c';
+          ctx.lineWidth = r === 36 ? 4.5 : 3;
+          ctx.stroke();
+        }
+      }
+      break;
+    }
     case 'red_ink':
     case 'reverse_seal':
     case 'gilded_die':

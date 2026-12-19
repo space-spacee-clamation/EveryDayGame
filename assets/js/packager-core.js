@@ -853,7 +853,7 @@ function inlineCssRecursive(cssText, fromRepoPath, fileMap, seen = new Set()) {
  * Solves `file://` ES-Module CORS errors by statically bundling all reachable JS modules
  * into `<script type="importmap">` with `data:text/javascript;base64,...` URLs.
  */
-export function buildStandalonePlayHtml(game, fileMap) {
+export function buildStandalonePlayHtml(game, fileMap, { seedSave = null } = {}) {
   const slug = game.slug;
   const entryRel = normalizePosixPath(game.entry || "index.html");
   const entryRepoPath = `games/${slug}/${entryRel}`;
@@ -1001,10 +1001,15 @@ export function buildStandalonePlayHtml(game, fileMap) {
   }
 
   // Offline metadata & friendly browser fallback notice (zero false positives: only triggers if module never boots)
+  const seedSaveSnippet =
+    seedSave && typeof seedSave === "object"
+      ? `  window.__EDG_SEED_SAVE__ = ${JSON.stringify(seedSave).replace(/<\//g, "<\\/")};`
+      : "";
   const offlineBootstrap = `
 (function () {
   window.__EDG_GAME_SLUG__ = ${JSON.stringify(slug)};
   window.__EDG_OFFLINE_BUILD__ = true;
+${seedSaveSnippet}
   ${
     hasModuleScripts && moduleEntryCount > 0
       ? `
@@ -1487,8 +1492,8 @@ export function buildGuideHtml(game, { playFileName = "点我直接玩.html", so
         <dd>现代浏览器默认要求用户先与页面交互才会解锁音频。在游戏画面任意位置点一下鼠标或触摸屏幕，音效就会正常播放。</dd>
         <dt>Q2：为什么双击 <code>source/index.html</code> 可能会黑屏？</dt>
         <dd>因为浏览器出于本地安全策略（CORS），不允许直接用 <code>file://</code> 双击加载拆分的 ES Module 源码文件。<strong>只想玩请直接双击根目录的 <code>${escapeHtml(playFileName)}</code></strong>；如果你要修改 <code>source/</code> 源码并实时预览，用 VS Code 的 <code>Live Server</code> 插件，或在 <code>source/</code> 目录运行 <code>npx serve</code> / <code>python -m http.server</code> 启动本地预览即可。</dd>
-        <dt>Q3：游戏记录 / 欢乐豆存在哪里？</dt>
-        <dd>保存在当前浏览器的本地存储（localStorage）中，完全离线不上传服务器；更换浏览器或清理浏览器缓存会重置记录。</dd>
+        <dt>Q3：游戏记录 / 欢乐豆存在哪里？怎么迁移存档？</dt>
+        <dd>默认保存在当前浏览器的本地存储（localStorage）中，完全离线不上传服务器。在游戏内按 <code>Alt + Shift + S</code>（或点击右下角极简存档图标）可随时打开离线存档管理，导出/导入 <code>.edg-save.json</code> 文件或复制存档码，与在线版无缝互通。</dd>
       </dl>
     </section>
 
@@ -1568,7 +1573,7 @@ export function buildGuideTxt(game, { playFileName = "点我直接玩.html", exp
     "【六、常见问题】",
     "  1. 没有声音：在游戏画面任意位置点击一下鼠标/屏幕，即可激活浏览器音频。",
     "  2. 画面打不开或卡顿：请使用最新版 Chrome / Microsoft Edge / Safari / Firefox 打开。",
-    "  3. 存档位置：进度保存在当前浏览器的本地存储中，完全离线不联网。",
+    "  3. 存档位置与迁移：默认保存在当前浏览器的本地存储中，完全离线不联网。按 Alt+Shift+S（或点右下角存档图标）可导出/导入 .edg-save.json 存档文件或存档码，与网页版互通。",
     "",
     "【七、灵感来源与开源协议】",
     `  灵感出处：${sourceIdentity}${insp.date ? ` (${insp.date})` : ""}`,
@@ -1774,14 +1779,18 @@ export function getExportNames(game) {
  * Builds both the standalone playable HTML and the full offline ZIP bundle
  * from a pre-loaded `fileMap: Map<repoPath, Uint8Array>`.
  */
-export async function assembleGameOfflinePackage(game, fileMap, { deflateRaw = defaultDeflateRaw, onProgress } = {}) {
+export async function assembleGameOfflinePackage(
+  game,
+  fileMap,
+  { deflateRaw = defaultDeflateRaw, onProgress, seedSave = null, saveBackupJson = null } = {}
+) {
   const slug = game.slug;
   const gamePrefix = `games/${slug}/`;
   const names = getExportNames(game);
   const exportedAt = new Date().toISOString().slice(0, 10);
 
   onProgress?.("正在生成双击直玩离线网页…");
-  const standaloneHtml = buildStandalonePlayHtml(game, fileMap);
+  const standaloneHtml = buildStandalonePlayHtml(game, fileMap, { seedSave });
 
   onProgress?.("正在整理源码、共享依赖与小白说明…");
   const sharedDepsSet = new Set();
@@ -1807,6 +1816,13 @@ export async function assembleGameOfflinePackage(game, fileMap, { deflateRaw = d
     { name: `${names.folderName}/使用说明.txt`, data: guideTxt },
     { name: `${names.folderName}/LICENSE.txt`, data: MIT_LICENSE_TEXT },
   ];
+
+  if (typeof saveBackupJson === "string" && saveBackupJson.trim()) {
+    entries.push({
+      name: `${names.folderName}/当前存档备份.edg-save.json`,
+      data: saveBackupJson,
+    });
+  }
 
   // Add complete readable source files & shared dependencies
   const sortedPaths = [...fileMap.keys()].sort();

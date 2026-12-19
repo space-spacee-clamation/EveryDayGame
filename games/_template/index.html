@@ -52,24 +52,50 @@
 <body>
   <canvas id="game"></canvas>
 
-  <!-- Minimal interactive Happy Beans IAP demo bar (replace with your game UI) -->
+  <!-- Minimal interactive Happy Beans IAP & Local Save demo bar (replace with your game UI) -->
   <div class="demo-bar">
     <button id="btn-earn" class="demo-btn" type="button">通关发奖 +50 豆</button>
     <button id="btn-buy-skin" class="demo-btn" type="button">内购永久金球 (300 豆)</button>
     <button id="btn-buy-boost" class="demo-btn" type="button">内购加速道具 (80 豆)</button>
     <button id="btn-free-shop" class="demo-btn" type="button">+ 免费领欢乐豆</button>
+    <button id="btn-save-mgr" class="demo-btn" type="button">存档管理</button>
   </div>
 
-  <!-- Drop-in EveryDayGame Host & Happy Beans (欢乐豆) IAP SDK -->
+  <!-- Drop-in EveryDayGame Host, Happy Beans (欢乐豆) IAP & Local Save SDK (v3) -->
   <script src="../../assets/js/edg-sdk.js"></script>
   <script>
     const edg = window.EDG;
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
 
-    let clicks = 0;
-    let statusText = "点击画布或下方按钮测试欢乐豆内购接口";
+    const saved = edg.save.get("default", {
+      schemaVersion: 1,
+      fallback: () => ({ clicks: 0 }),
+      validate: (d) => typeof d?.clicks === "number" && d.clicks >= 0,
+    });
+    let clicks = saved.clicks;
+    let statusText = "点击画布自动存档，或点下方按钮测试欢乐豆与存档管理";
     let hasGoldSkin = edg.beans.hasItem("gold_orb");
+
+    function persistProgress() {
+      edg.save.set(
+        "default",
+        { clicks },
+        {
+          schemaVersion: 1,
+          label: "主存档",
+          summary: `累计能量 ${clicks}`,
+        }
+      );
+    }
+
+    edg.save.onChange(({ reason }) => {
+      if (reason === "init" || reason === "import" || reason === "clear" || reason === "sync" || reason === "seed_reset") {
+        const next = edg.save.get("default", { schemaVersion: 1, fallback: () => ({ clicks: 0 }) });
+        clicks = Number(next?.clicks) || 0;
+        statusText = reason === "clear" ? "已清空本地存档" : `已同步存档：能量 ${clicks}`;
+      }
+    });
 
     edg.beans.onChange(({ balance }) => {
       hasGoldSkin = edg.beans.hasItem("gold_orb");
@@ -117,12 +143,17 @@
       });
       if (res.ok) {
         clicks += 10;
+        persistProgress();
         statusText = `购买成功！能量 +10（累计已购 ${edg.beans.getItemCount("pulse_boost")} 次）`;
       }
     });
 
     document.getElementById("btn-free-shop").addEventListener("click", () => {
       edg.beans.openFreeShop();
+    });
+
+    document.getElementById("btn-save-mgr").addEventListener("click", () => {
+      edg.save.openManager();
     });
 
     function resize() {
@@ -137,6 +168,7 @@
 
     canvas.addEventListener("pointerdown", () => {
       clicks += 1;
+      persistProgress();
     });
 
     function loop(now) {

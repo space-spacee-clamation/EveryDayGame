@@ -2634,11 +2634,205 @@ class ShopAlcove {
     );
 
     switch (itemId) {
+      case 'even_pliers': {
+        // 交叉钳柄、象牙钳口与一颗夹在中央的红四。
+        const tool = new THREE.Group();
+        tool.position.y = 0.27;
+        tool.rotation.z = -0.24;
+        g.add(tool);
+        const enamel = tMat(new THREE.MeshStandardMaterial({
+          color: 0x991e13, emissive: 0xd0210a, emissiveIntensity: 0.42, roughness: 0.32,
+        }));
+        accentMats.push({ mat: enamel, base: 0.42, hover: 1.05 });
+        const curve = (points, radius) => tGeo(new THREE.TubeGeometry(
+          new THREE.CatmullRomCurve3(points.map(([x, y]) => new THREE.Vector3(x, y, 0))),
+          12, radius, 8, false
+        ));
+        const lever = curve([[-0.135, -0.195], [-0.104, -0.102], [0, 0], [0.094, 0.078]], 0.024);
+        const grip = curve([[-0.135, -0.195], [-0.125, -0.146], [-0.095, -0.092]], 0.032);
+        const jaw = curve([[0.079, 0.066], [0.117, 0.124], [0.081, 0.192]], 0.031);
+        const end = tGeo(new THREE.OctahedronGeometry(0.038));
+        for (const side of [-1, 1]) {
+          const arm = new THREE.Group();
+          arm.scale.x = side;
+          arm.position.z = side * 0.021;
+          arm.add(new THREE.Mesh(lever, bronzeMat), new THREE.Mesh(grip, enamel), new THREE.Mesh(jaw, boneMat));
+          const cap = new THREE.Mesh(end, bronzeMat);
+          cap.position.set(-0.135, -0.195, 0);
+          arm.add(cap);
+          tool.add(arm);
+        }
+        const pivot = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.05, 0.05, 0.106, 12)), bronzeMat);
+        pivot.rotation.x = Math.PI / 2;
+        const ruby = new THREE.Mesh(end, enamel);
+        ruby.position.z = 0.054;
+        const four = new THREE.Mesh(this._miniDieGeo, tMat(new THREE.MeshStandardMaterial({
+          map: createDiceFaceMaterialSet()[3].map, roughness: 0.54,
+        })));
+        four.scale.setScalar(0.283);
+        four.position.y = 0.157;
+        tool.add(pivot, ruby, four);
+        break;
+      }
+      case 'gap_compass': {
+        // 铜制吊环，孔雀绿盘面。第六个刻度留空，由发光的指针补齐。
+        const compass = new THREE.Group();
+        compass.position.y = 0.235;
+        compass.rotation.x = -0.16;
+        g.add(compass);
+        const jade = tMat(new THREE.MeshStandardMaterial({
+          color: 0x082a23, emissive: 0x084838, emissiveIntensity: 0.38, roughness: 0.32,
+        }));
+        const light = tMat(new THREE.MeshStandardMaterial({
+          color: 0x82ffda, emissive: 0x37ffbf, emissiveIntensity: 0.85, roughness: 0.24,
+        }));
+        accentMats.push({ mat: light, base: 0.85, hover: 1.65 });
+        const body = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.2, 0.182, 0.067, 32)), bronzeMat);
+        body.rotation.x = Math.PI / 2;
+        const dial = new THREE.Mesh(tGeo(new THREE.CircleGeometry(0.181, 32)), jade);
+        dial.position.z = 0.035;
+        const bezel = new THREE.Mesh(tGeo(new THREE.TorusGeometry(0.19, 0.018, 8, 36)), bronzeMat);
+        bezel.position.z = 0.036;
+        const bail = new THREE.Mesh(tGeo(new THREE.TorusGeometry(0.041, 0.011, 8, 18)), bronzeMat);
+        bail.position.y = 0.23;
+        compass.add(body, dial, bezel, bail);
+        const boss = tGeo(new THREE.OctahedronGeometry(0.025));
+        for (let i = 0; i < 6; i++) {
+          if (i === 1) continue;
+          const a = i * Math.PI / 3;
+          const mark = new THREE.Mesh(boss, boneMat);
+          mark.position.set(Math.sin(a) * 0.148, Math.cos(a) * 0.148, 0.041);
+          mark.rotation.z = -a;
+          mark.scale.set(0.65, 1.15, 0.5);
+          compass.add(mark);
+        }
+        const spindle = new THREE.Group();
+        spindle.rotation.z = -Math.PI / 3;
+        spindle.position.z = 0.066;
+        const needleGeo = tGeo(new THREE.ConeGeometry(0.042, 0.17, 4));
+        const needle = new THREE.Mesh(needleGeo, light);
+        needle.position.y = 0.085;
+        const tail = new THREE.Mesh(needleGeo, boneMat);
+        tail.rotation.z = Math.PI;
+        tail.scale.y = 0.7;
+        tail.position.y = -0.0595;
+        const pin = new THREE.Mesh(boss, bronzeMat);
+        pin.position.z = 0.04;
+        spindle.add(needle, tail, pin);
+        compass.add(spindle);
+        break;
+      }
+      case 'ash_banish': {
+        // 焚契黑蜡：黑曜石蜡柱 + 铜碟 + 赤金黑焰 + 焦边暗牌残角
+        const root = new THREE.Group();
+        g.add(root);
+        const saucer = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.17, 0.14, 0.032, 20)), bronzeMat);
+        saucer.position.y = 0.025;
+        root.add(saucer);
+        const waxMat = tMat(new THREE.MeshStandardMaterial({
+          color: 0x1d161b, roughness: 0.48, metalness: 0.14,
+          emissive: 0x3b0f0a, emissiveIntensity: 0.25,
+        }));
+        const candle = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.068, 0.082, 0.24, 16)), waxMat);
+        candle.position.set(0.03, 0.16, 0.01);
+        root.add(candle);
+        const flameMat = tMat(new THREE.MeshStandardMaterial({
+          color: 0xff5a36, emissive: 0xff4622, emissiveIntensity: 1.05, roughness: 0.2,
+        }));
+        accentMats.push({ mat: flameMat, base: 1.05, hover: 1.9 });
+        const flame = new THREE.Mesh(tGeo(new THREE.ConeGeometry(0.045, 0.15, 10)), flameMat);
+        flame.position.set(0.03, 0.355, 0.01);
+        root.add(flame);
+        const cardShard = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.16, 0.21, 0.012)), darkIronMat);
+        cardShard.position.set(-0.085, 0.15, -0.04);
+        cardShard.rotation.set(0.14, 0.35, 0.18);
+        root.add(cardShard);
+        break;
+      }
+      case 'wax_mold': {
+        // 拓骨蜡模：铜质对开蜡模 + 悬浮泛金幽灵骨骰
+        const root = new THREE.Group();
+        root.position.y = 0.24;
+        g.add(root);
+        const waxGlow = tMat(new THREE.MeshStandardMaterial({
+          color: 0xf4dca8, emissive: 0xf2c872, emissiveIntensity: 0.72, roughness: 0.28, metalness: 0.2,
+        }));
+        accentMats.push({ mat: waxGlow, base: 0.72, hover: 1.55 });
+        const moldBase = new THREE.Mesh(tGeo(new THREE.BoxGeometry(0.32, 0.08, 0.26)), bronzeMat);
+        moldBase.position.y = -0.17;
+        root.add(moldBase);
+        const faces = createDiceFaceMaterialSet();
+        const mats = DICE_FACE_DEFS.map(({ value }) => tMat(new THREE.MeshStandardMaterial({
+          color: 0xfef0d0, map: faces[value - 1].map, normalMap: faces[value - 1].normalMap, roughness: 0.42,
+        })));
+        for (const offset of [-0.075, 0.075]) {
+          const die = new THREE.Mesh(this._miniDieGeo, [...mats, waxGlow]);
+          die.scale.setScalar(offset < 0 ? 0.42 : 0.36);
+          die.position.set(offset, offset < 0 ? 0.02 : 0.09, offset * 0.35);
+          die.rotation.set(0.38, -0.52 + offset, 0.18);
+          root.add(die);
+        }
+        break;
+      }
+      case 'alchemist_flame': {
+        // 淬厄圣火：古铜炼金圣杯 + 赤转金菱形晶焰
+        const root = new THREE.Group();
+        g.add(root);
+        const stem = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.036, 0.095, 0.15, 14)), bronzeMat);
+        stem.position.y = 0.085;
+        root.add(stem);
+        const cup = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.145, 0.068, 0.12, 16)), bronzeMat);
+        cup.position.y = 0.21;
+        root.add(cup);
+        const coreMat = tMat(new THREE.MeshStandardMaterial({
+          color: 0xffe07c, emissive: 0xf5b942, emissiveIntensity: 0.95, roughness: 0.18, metalness: 0.25,
+        }));
+        accentMats.push({ mat: coreMat, base: 0.95, hover: 1.85 });
+        const emberMat = tMat(new THREE.MeshStandardMaterial({
+          color: 0xd9382e, emissive: 0xc92c24, emissiveIntensity: 0.68, roughness: 0.25,
+        }));
+        const outerFlame = new THREE.Mesh(tGeo(new THREE.OctahedronGeometry(0.105, 0)), emberMat);
+        outerFlame.scale.set(0.85, 1.35, 0.85);
+        outerFlame.position.y = 0.35;
+        root.add(outerFlame);
+        const innerStar = new THREE.Mesh(tGeo(new THREE.OctahedronGeometry(0.072, 0)), coreMat);
+        innerStar.scale.set(0.75, 1.45, 0.75);
+        innerStar.position.y = 0.42;
+        root.add(innerStar);
+        break;
+      }
+      case 'bell_overdrive': {
+        // 双响神钟：青铜古钟 + 双环共振金光波纹
+        const root = new THREE.Group();
+        root.position.y = 0.02;
+        g.add(root);
+        const bellBody = new THREE.Mesh(tGeo(new THREE.CylinderGeometry(0.065, 0.145, 0.23, 18)), bronzeMat);
+        bellBody.position.y = 0.21;
+        root.add(bellBody);
+        const crown = new THREE.Mesh(tGeo(new THREE.TorusGeometry(0.042, 0.014, 8, 16)), bronzeMat);
+        crown.position.y = 0.35;
+        root.add(crown);
+        const clapperMat = tMat(new THREE.MeshStandardMaterial({
+          color: 0xffe28a, emissive: 0xffc84a, emissiveIntensity: 0.85, roughness: 0.22, metalness: 0.5,
+        }));
+        accentMats.push({ mat: clapperMat, base: 0.85, hover: 1.75 });
+        const clapper = new THREE.Mesh(tGeo(new THREE.SphereGeometry(0.038, 12, 10)), clapperMat);
+        clapper.position.y = 0.085;
+        root.add(clapper);
+        for (const radius of [0.19, 0.25]) {
+          const ring = new THREE.Mesh(tGeo(new THREE.TorusGeometry(radius, 0.0085, 8, 32)), clapperMat);
+          ring.position.y = 0.22;
+          ring.rotation.x = Math.PI * 0.42;
+          root.add(ring);
+        }
+        break;
+      }
+      case 'echo_die':
       case 'gilded_die':
       case 'frost_die':
       case 'red_ink':
       case 'reverse_seal': {
-        const colors = { gilded_die: 0xffb536, frost_die: 0x68dfff, red_ink: 0xff4433, reverse_seal: 0xbc98ff };
+        const colors = { echo_die: 0xbe8cff, gilded_die: 0xffb536, frost_die: 0x68dfff, red_ink: 0xff4433, reverse_seal: 0xbc98ff };
         const color = colors[itemId];
         const glow = tMat(new THREE.MeshStandardMaterial({
           color, emissive: color, emissiveIntensity: 0.65, metalness: 0.32, roughness: 0.34,
@@ -2657,6 +2851,20 @@ class ShopAlcove {
         die.scale.setScalar(0.51);
         if (itemId === 'red_ink') die.rotation.y = Math.PI / 2;
         dieRoot.add(die);
+        if (itemId === 'echo_die') {
+          // 两侧对称声波与翻面符、金骰、冰骰的环形轮廓区分。
+          die.scale.setScalar(0.44);
+          for (const radius of [0.205, 0.267]) {
+            const wave = tGeo(new THREE.TorusGeometry(radius, radius < 0.22 ? 0.014 : 0.009, 8, 18, 1.16));
+            for (const phase of [0, Math.PI]) {
+              const arc = new THREE.Mesh(wave, glow);
+              arc.position.y = dieRoot.position.y;
+              arc.rotation.z = phase - 0.58;
+              g.add(arc);
+            }
+          }
+          break;
+        }
         const ring = new THREE.Mesh(tGeo(new THREE.TorusGeometry(0.235, 0.008, 8, 44)), glow);
         ring.rotation.x = itemId === 'reverse_seal' ? 0.15 : 1.22;
         ring.rotation.z = -0.56;
@@ -5233,6 +5441,78 @@ export class CGSceneEngine {
     return this._waitForDicePhysicsSettle(speedMult, token);
   }
 
+  // 拓骨蜡模：在被复制骰旁凭空凝结 1 颗同点幽灵蜡骰（仅限本手）
+  async addClonedDie(sourceIndex, faceValue, color = 0xf2d4a2, speedMult = 1) {
+    const targetVal = clamp(Math.trunc(Number(faceValue) || 1), 1, 6);
+    const spd = clamp(Number(speedMult) || 1, 0.5, 3);
+    const index = this._dice.length;
+    const die = this._createDieEntity(index, color);
+    const src = this._dice[sourceIndex];
+
+    // 寻一处不与现有骰子重叠的桌面落点
+    const basePos = src ? src.pos.clone() : new THREE.Vector3(0, DIE_REST_Y, 0.55);
+    const candidateOffsets = [
+      [0.64, 0.08], [-0.64, 0.08], [0.0, 0.64], [0.0, -0.64],
+      [0.58, 0.52], [-0.58, 0.52], [0.58, -0.52], [-0.58, -0.52],
+      [1.15, 0.0], [-1.15, 0.0],
+    ];
+    let targetX = clamp(basePos.x + 0.64, -2.55, 2.55);
+    let targetZ = clamp(basePos.z, -0.65, 1.45);
+    for (const [ox, oz] of candidateOffsets) {
+      const cx = clamp(basePos.x + ox, -2.55, 2.55);
+      const cz = clamp(basePos.z + oz, -0.65, 1.45);
+      const clear = this._dice.every((other) => {
+        const dx = other.pos.x - cx;
+        const dz = other.pos.z - cz;
+        return dx * dx + dz * dz >= 0.30;
+      });
+      if (clear) {
+        targetX = cx;
+        targetZ = cz;
+        break;
+      }
+    }
+
+    const yawQuat = new THREE.Quaternion().setFromAxisAngle(UP_VEC, randRange(-0.14, 0.14));
+    const endQuat = yawQuat.multiply(VALUE_TO_UP_QUAT[targetVal].clone()).normalize();
+
+    die.pos.set(basePos.x, DIE_REST_Y + 0.12, basePos.z);
+    die.quat.copy(endQuat);
+    die.value = targetVal;
+    die.settled = true;
+    die.aligning = false;
+    die.flipping = true;
+    die.mesh.visible = true;
+    die.mesh.position.copy(die.pos);
+    die.mesh.quaternion.copy(die.quat);
+    die.mesh.scale.setScalar(0.15);
+    this._dice.push(die);
+
+    const token = ++this._diceOpToken;
+    const startPos = die.pos.clone();
+    const endPos = new THREE.Vector3(targetX, DIE_REST_Y, targetZ);
+    await this._runTween(
+      0.36 / spd,
+      (rawT) => {
+        const t = easeOutCubic(rawT);
+        die.pos.lerpVectors(startPos, endPos, t);
+        die.pos.y = DIE_REST_Y + Math.sin(rawT * Math.PI) * 0.46;
+        die.mesh.position.copy(die.pos);
+        die.mesh.scale.setScalar(lerp(0.15, 1.0, t));
+      },
+      () => {
+        die.pos.copy(endPos);
+        die.mesh.position.copy(endPos);
+        die.mesh.scale.setScalar(1.0);
+        die.value = targetVal;
+        die.flipping = false;
+        this.pulseDie(index, 1.25);
+      },
+      () => this._diceOpToken === token && this._dice[index] === die
+    );
+    return this.getDiceValues();
+  }
+
   /**
    * 锁定骰子留在桌边发光守位，其余骰子飞回头骨重摇并物理滚落
    */
@@ -6722,6 +7002,72 @@ export class CGSceneEngine {
   }
 
   /**
+   * 发动「焚契黑蜡」：将指定背面牌悬空亮明真身，随即在黑焰中收缩湮灭并移出桌面
+   */
+  async banishDraftCard(index, revealMs = 950) {
+    const entry = this._draftCards[index];
+    if (!entry || entry.banished) return;
+
+    const token = this._cardOpToken;
+    const alive = () => this._cardOpToken === token && this._draftCards[index] === entry;
+
+    entry.peeking = true;
+    entry.animating = true;
+    entry.picked = false;
+    const startPos = entry.mesh.position.clone();
+    const peekPos = new THREE.Vector3(entry.basePos.x, 0.78, entry.basePos.z + 0.14);
+
+    this._emit('onCardFlip');
+    this._applyCardTextures(entry, 'hover');
+
+    await this._runTween(
+      0.28,
+      (rawT) => {
+        const t = easeOutCubic(rawT);
+        entry.mesh.position.lerpVectors(startPos, peekPos, t);
+        entry.mesh.rotation.set(lerp(0, 0.42, t), 0, lerp(Math.PI, 0, t));
+      },
+      () => {
+        entry.faceUp = true;
+        entry.mesh.position.copy(peekPos);
+        entry.mesh.rotation.set(0.42, 0, 0);
+      },
+      alive
+    );
+    if (!alive()) return;
+
+    const holdSec = Math.max(0.25, (Number(revealMs) || 950) * 0.001);
+    await this._runTween(
+      holdSec,
+      (rawT) => {
+        entry.mesh.position.y = peekPos.y + Math.sin(rawT * Math.PI * 2.5) * 0.025;
+      },
+      null,
+      alive
+    );
+    if (!alive()) return;
+
+    const burnStart = entry.mesh.position.clone();
+    await this._runTween(
+      0.34,
+      (rawT) => {
+        const t = easeInCubic(rawT);
+        entry.mesh.position.set(burnStart.x, burnStart.y + t * 0.65, burnStart.z);
+        entry.mesh.rotation.y = t * Math.PI * 1.4;
+        entry.mesh.scale.setScalar(this._cardBaseScale * Math.max(0.01, 1 - t));
+      },
+      () => {
+        entry.banished = true;
+        entry.peeking = false;
+        entry.animating = false;
+        entry.picked = false;
+        entry.mesh.visible = false;
+      },
+      alive
+    );
+  }
+
+  /**
    * 结算选牌：翻开被选中的牌短暂停留展示 -> 选中牌飞向玩家近侧收起，未选中牌飞入对面 👀 黑暗 -> 清空桌面
    */
   async resolveDraftPick(pickedIndices = [], speedMult = 1) {
@@ -6739,7 +7085,8 @@ export class CGSceneEngine {
     }
 
     // 阶段 1：翻开所有被选中的牌（若有），亮出真身
-    const pickedEntries = this._draftCards.filter((e) => pickedSet.has(e.origIndex));
+    const activeCards = this._draftCards.filter((e) => !e.banished);
+    const pickedEntries = activeCards.filter((e) => pickedSet.has(e.origIndex));
     if (pickedEntries.length > 0) {
       this._emit('onCardFlip');
       const flipTasks = pickedEntries.map((entry, k) => {
@@ -6780,7 +7127,7 @@ export class CGSceneEngine {
 
     // 阶段 2：选中牌飞向玩家近侧收起，未选中牌飞入对面 👀 暗影
     this._emit('onCardSlide');
-    const flyTasks = this._draftCards.map((entry, idx) => {
+    const flyTasks = activeCards.map((entry, idx) => {
       const isPicked = pickedSet.has(entry.origIndex);
       const fromPos = entry.mesh.position.clone();
       const fromRotX = entry.mesh.rotation.x;
@@ -6822,7 +7169,7 @@ export class CGSceneEngine {
 
     for (let i = 0; i < this._draftCards.length; i++) {
       const e = this._draftCards[i];
-      if (e.animating || e.peeking) continue;
+      if (e.banished || e.animating || e.peeking) continue;
 
       const isHover = this._cardMode !== 'none' && this._hoveredCardOrigIndex === e.origIndex;
       e.hoverBlend = damp(e.hoverBlend, isHover ? 1 : 0, 14, dt);
@@ -7036,7 +7383,7 @@ export class CGSceneEngine {
       const cardMeshes = [];
       for (let i = 0; i < this._draftCards.length; i++) {
         const entry = this._draftCards[i];
-        if (!entry.animating && !entry.peeking) cardMeshes.push(entry.mesh);
+        if (!entry.banished && !entry.animating && !entry.peeking) cardMeshes.push(entry.mesh);
       }
       if (cardMeshes.length > 0) {
         const hits = this._raycaster.intersectObjects(cardMeshes, false);
@@ -7178,20 +7525,20 @@ export class CGSceneEngine {
       const cardMeshes = [];
       for (let i = 0; i < this._draftCards.length; i++) {
         const entry = this._draftCards[i];
-        if (!entry.animating && !entry.peeking) cardMeshes.push(entry.mesh);
+        if (!entry.banished && !entry.animating && !entry.peeking) cardMeshes.push(entry.mesh);
       }
       if (cardMeshes.length > 0) {
         const hits = this._raycaster.intersectObjects(cardMeshes, false);
         if (hits.length > 0) {
           const origIdx = hits[0].object.userData.cardOrigIndex;
           const entry = this._draftCards[origIdx];
-          if (entry) {
+          if (entry && !entry.banished) {
             if (this._cardMode === 'pick') {
               entry.picked = !entry.picked;
               this._applyCardTextures(entry, entry.picked ? 'selected' : isTouch ? 'idle' : 'hover');
               this._emit('onCardSlide');
               const pickedIndices = this._draftCards
-                .filter((c) => c.picked)
+                .filter((c) => c.picked && !c.banished)
                 .map((c) => c.origIndex);
               this._emit('onCardPickChange', pickedIndices);
             } else if (this._cardMode === 'peek') {

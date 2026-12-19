@@ -16,6 +16,14 @@ import {
   wallet,
 } from "./wallet.js";
 import {
+  MAX_GAME_SAVE_BYTES,
+  encodeSaveCode,
+  extractSlotMetaList,
+  formatSaveBytes,
+  parseAndValidateImport,
+  saveStore,
+} from "./save-store.js";
+import {
   downloadGameStandaloneHtml,
   downloadGameZip,
   getGamePackageSummary,
@@ -57,6 +65,14 @@ const state = {
     game: null,
     busy: false,
   },
+  saveModal: {
+    open: false,
+    tab: "all", // "game" | "all"
+    clearArmed: false,
+    deleteArmedSlug: "",
+    pendingImport: null, // { parsed, sourceTab }
+    fileTargetTab: "all",
+  },
 };
 
 const els = {
@@ -68,6 +84,7 @@ const els = {
   themeToggles: document.querySelectorAll(".js-theme-toggle"),
   walletTriggers: document.querySelectorAll(".js-wallet-trigger"),
   walletBalances: document.querySelectorAll(".js-wallet-balance"),
+  saveTriggers: document.querySelectorAll(".js-save-trigger"),
 
   archiveHud: document.getElementById("archive-hud"),
   hudContent: document.getElementById("hud-content"),
@@ -147,11 +164,49 @@ const els = {
   downloadMetaSize: document.getElementById("download-meta-size"),
   downloadProgress: document.getElementById("download-progress"),
   downloadProgressText: document.getElementById("download-progress-text"),
+  downloadSeedWrap: document.getElementById("download-seed-wrap"),
+  chkDownloadIncludeSave: document.getElementById("chk-download-include-save"),
+  downloadSeedSummary: document.getElementById("download-seed-summary"),
   downloadZipSize: document.getElementById("download-zip-size"),
   downloadHtmlSize: document.getElementById("download-html-size"),
   downloadFolderName: document.getElementById("download-folder-name"),
   btnDownloadZip: document.getElementById("btn-download-zip"),
   btnDownloadHtml: document.getElementById("btn-download-html"),
+
+  saveModal: document.getElementById("save-modal"),
+  btnSaveClose: document.getElementById("btn-save-close"),
+  saveTabs: document.getElementById("save-tabs"),
+  btnSaveTabGame: document.getElementById("btn-save-tab-game"),
+  btnSaveTabAll: document.getElementById("btn-save-tab-all"),
+  saveWarningBanner: document.getElementById("save-warning-banner"),
+  saveImportPreview: document.getElementById("save-import-preview"),
+  saveImportTitle: document.getElementById("save-import-title"),
+  saveImportDesc: document.getElementById("save-import-desc"),
+  saveImportModeMerge: document.getElementById("save-import-mode-merge"),
+  saveImportModeReplace: document.getElementById("save-import-mode-replace"),
+  saveImportReloadWrap: document.getElementById("save-import-reload-wrap"),
+  chkSaveImportReload: document.getElementById("chk-save-import-reload"),
+  btnSaveImportCancel: document.getElementById("btn-save-import-cancel"),
+  btnSaveImportConfirm: document.getElementById("btn-save-import-confirm"),
+  savePanelGame: document.getElementById("save-panel-game"),
+  saveGameName: document.getElementById("save-game-name"),
+  saveGameMeta: document.getElementById("save-game-meta"),
+  saveGameSlotsList: document.getElementById("save-game-slots-list"),
+  btnSaveGameExport: document.getElementById("btn-save-game-export"),
+  btnSaveGameCopyCode: document.getElementById("btn-save-game-copy-code"),
+  btnSaveGameImportFile: document.getElementById("btn-save-game-import-file"),
+  btnSaveGameClear: document.getElementById("btn-save-game-clear"),
+  saveCodeTextarea: document.getElementById("save-code-textarea"),
+  btnSaveCodeImport: document.getElementById("btn-save-code-import"),
+  savePanelAll: document.getElementById("save-panel-all"),
+  saveStatGames: document.getElementById("save-stat-games"),
+  saveStatSlots: document.getElementById("save-stat-slots"),
+  saveStatBytes: document.getElementById("save-stat-bytes"),
+  saveStatBeans: document.getElementById("save-stat-beans"),
+  btnSaveAllExport: document.getElementById("btn-save-all-export"),
+  btnSaveAllImportFile: document.getElementById("btn-save-all-import-file"),
+  saveAllGamesList: document.getElementById("save-all-games-list"),
+  saveFileInput: document.getElementById("save-file-input"),
 
   toast: document.getElementById("toast"),
 };
@@ -167,6 +222,9 @@ let walletBumpTimer = null;
 let walletResetTimer = null;
 let iapHideTimer = null;
 let downloadHideTimer = null;
+let saveHideTimer = null;
+let saveClearTimer = null;
+let saveDeleteTimer = null;
 
 function showToast(message) {
   els.toast.textContent = message;
@@ -669,6 +727,331 @@ async function handleStageWalletRequest(type, msg, game) {
   }
 
   return { ok: false, code: "UNKNOWN_REQUEST", balance: wallet.getBalance() };
+}
+
+/* ==========================================================================
+   Unified Local Save Manager & Stage Save Bridge (EDG SDK v3)
+   ========================================================================== */
+function triggerJsonDownload(obj, fileName) {
+  const blob = new Blob([JSON.stringify(obj, null, 2)], {
+    type: "application/json;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 3500);
+}
+
+function getDateStamp() {
+  return new Date().toISOString().slice(0, 10).replace(/-/g, "");
+}
+
+function resolveSlotDisplayLabel(game, slotMeta) {
+  const metaDeclared = game?.save?.slots?.[slotMeta.slot];
+  if (slotMeta.label && slotMeta.label !== slotMeta.slot) return slotMeta.label;
+  if (metaDeclared) return metaDeclared;
+  return slotMeta.label || (slotMeta.slot === "default" ? "主存档" : slotMeta.slot);
+}
+
+function resetSaveClearGuard() {
+  state.saveModal.clearArmed = false;
+  clearTimeout(saveClearTimer);
+  if (els.btnSaveGameClear) {
+    els.btnSaveGameClear.textContent = "清空本游戏存档";
+    els.btnSaveGameClear.classList.remove("is-confirming");
+  }
+}
+
+function clearPendingImport() {
+  state.saveModal.pendingImport = null;
+  if (els.saveImportPreview) {
+    els.saveImportPreview.hidden = true;
+  }
+}
+
+function renderSaveModal() {
+  const hasActiveGame = Boolean(state.currentGame);
+  if (!hasActiveGame && state.saveModal.tab === "game") {
+    state.saveModal.tab = "all";
+  }
+
+  els.btnSaveTabGame.hidden = !hasActiveGame;
+  els.saveTabs.hidden = !hasActiveGame;
+
+  const isGameTab = state.saveModal.tab === "game" && hasActiveGame;
+  els.btnSaveTabGame.classList.toggle("is-active", isGameTab);
+  els.btnSaveTabGame.setAttribute("aria-selected", String(isGameTab));
+  els.btnSaveTabAll.classList.toggle("is-active", !isGameTab);
+  els.btnSaveTabAll.setAttribute("aria-selected", String(!isGameTab));
+
+  els.savePanelGame.hidden = !isGameTab;
+  els.savePanelAll.hidden = isGameTab;
+  els.saveWarningBanner.hidden = saveStore.isPersistent();
+
+  // Render Current Game panel
+  if (hasActiveGame) {
+    const game = state.currentGame;
+    const record = saveStore.getRecordEnvelope(game.slug);
+    const slots = extractSlotMetaList(record);
+    const bytes = saveStore.getRecordBytes(game.slug);
+    const entCount = Object.keys(wallet.getGameEntitlements(game.slug)).length;
+
+    els.saveGameName.textContent = `${formatIssue(game.issue)} ${game.title}`;
+    els.saveGameMeta.textContent = `${slots.length} 个槽位 · ${formatSaveBytes(bytes)} / ${formatSaveBytes(
+      MAX_GAME_SAVE_BYTES
+    )}${entCount > 0 ? ` · ${entCount} 项已购解锁` : ""}`;
+
+    els.btnSaveGameClear.disabled = slots.length === 0;
+
+    if (slots.length === 0) {
+      els.saveGameSlotsList.innerHTML = `<div class="wallet-ledger-empty">当前作品暂无本地存档记录（游玩或保存预设后会自动显示）</div>`;
+    } else {
+      els.saveGameSlotsList.innerHTML = slots
+        .map((m) => {
+          const title = resolveSlotDisplayLabel(game, m);
+          const sub = `${m.summary || "已保存数据"} · ${formatLedgerTime(m.updatedAt)} · ${formatSaveBytes(
+            m.bytes
+          )}`;
+          return `
+            <div class="save-item">
+              <div class="save-item-main">
+                <span class="save-item-title">
+                  <span>${escapeHtml(title)}</span>
+                  <span class="save-item-key">${escapeHtml(m.slot)}</span>
+                </span>
+                <span class="save-item-sub">${escapeHtml(sub)}</span>
+              </div>
+              <div class="save-item-actions">
+                <button class="save-mini-btn" type="button" data-save-del-slot="${escapeHtml(m.slot)}">删除</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  }
+
+  // Render Full-Site Archive panel
+  const stats = saveStore.getStats();
+  const savedGames = saveStore.listGames();
+  els.saveStatGames.textContent = String(stats.gameCount);
+  els.saveStatSlots.textContent = String(stats.totalSlots);
+  els.saveStatBytes.textContent = formatSaveBytes(stats.totalBytes);
+  els.saveStatBeans.textContent = formatBeans(wallet.getBalance());
+
+  if (savedGames.length === 0) {
+    els.saveAllGamesList.innerHTML = `<div class="wallet-ledger-empty">暂无作品存档记录；导出全站备份仍会保存你的欢乐豆与主题偏好</div>`;
+  } else {
+    els.saveAllGamesList.innerHTML = savedGames
+      .map((entry) => {
+        const game = state.games.find((g) => g.slug === entry.slug);
+        const heading = game ? `${formatIssue(game.issue)} ${game.title}` : entry.slug;
+        const slotNames = entry.slots
+          .slice(0, 3)
+          .map((s) => resolveSlotDisplayLabel(game, s))
+          .join("、");
+        const armed = state.saveModal.deleteArmedSlug === entry.slug;
+        const sub = `${entry.slotCount} 个槽位（${slotNames}${
+          entry.slotCount > 3 ? " 等" : ""
+        }） · ${formatLedgerTime(entry.updatedAt)} · ${formatSaveBytes(entry.bytes)}`;
+        return `
+          <div class="save-item">
+            <div class="save-item-main">
+              <span class="save-item-title">${escapeHtml(heading)}</span>
+              <span class="save-item-sub">${escapeHtml(sub)}</span>
+            </div>
+            <div class="save-item-actions">
+              <button class="save-mini-btn" type="button" data-save-export-slug="${escapeHtml(
+                entry.slug
+              )}">导出</button>
+              <button class="save-mini-btn ${armed ? "is-confirming" : ""}" type="button" data-save-del-slug="${escapeHtml(
+                entry.slug
+              )}">${armed ? "确认删除" : "删除"}</button>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+}
+
+function openSaveModal({ tab = "all" } = {}) {
+  clearTimeout(saveHideTimer);
+  resetSaveClearGuard();
+  clearPendingImport();
+  state.saveModal.deleteArmedSlug = "";
+  state.saveModal.tab = tab === "game" && state.currentGame ? "game" : "all";
+  state.saveModal.open = true;
+  renderSaveModal();
+
+  els.saveModal.hidden = false;
+  requestAnimationFrame(() => {
+    els.saveModal.classList.add("is-visible");
+  });
+}
+
+function closeSaveModal() {
+  if (!state.saveModal.open && els.saveModal.hidden) return;
+  state.saveModal.open = false;
+  resetSaveClearGuard();
+  clearPendingImport();
+  state.saveModal.deleteArmedSlug = "";
+  els.saveModal.classList.remove("is-visible");
+  clearTimeout(saveHideTimer);
+  saveHideTimer = setTimeout(() => {
+    if (!state.saveModal.open) {
+      els.saveModal.hidden = true;
+    }
+  }, 240);
+}
+
+async function prepareSaveImport(rawText, sourceTab) {
+  const parsed = await parseAndValidateImport(rawText);
+  if (!parsed.ok) {
+    showToast(parsed.message || "无法解析存档内容");
+    return;
+  }
+
+  if (sourceTab === "game" && state.currentGame) {
+    if (parsed.kind !== "game-save") {
+      showToast("此处为单游戏导入，全站备份请切到「全站总档案」导入");
+      return;
+    }
+    if (parsed.payload.slug !== state.currentGame.slug) {
+      showToast(
+        `存档属于「${parsed.preview.title || parsed.payload.slug}」，与当前游戏不匹配`
+      );
+      return;
+    }
+  }
+
+  state.saveModal.pendingImport = { parsed, sourceTab };
+
+  const affectsActive = Boolean(
+    state.currentGame &&
+      ((parsed.kind === "game-save" && parsed.payload.slug === state.currentGame.slug) ||
+        parsed.kind === "full-archive")
+  );
+
+  if (parsed.kind === "game-save") {
+    const p = parsed.preview;
+    const gameLabel = getGameTitleBySlug(p.slug) || p.title || p.slug;
+    els.saveImportTitle.textContent = `单游戏存档 · ${gameLabel}`;
+    els.saveImportDesc.textContent = `包含 ${p.slotCount} 个存档槽位${
+      p.entitlementCount > 0 ? `、${p.entitlementCount} 项已购解锁` : ""
+    }${p.exportedAt ? ` · 导出于 ${p.exportedAt.slice(0, 16).replace("T", " ")}` : ""}`;
+    els.saveImportModeReplace.checked = true;
+  } else {
+    const p = parsed.preview;
+    els.saveImportTitle.textContent = "全站总档案备份";
+    els.saveImportDesc.textContent = `包含 ${p.gameCount} 款作品存档${
+      p.hasWallet ? `、欢乐豆 ${formatBeans(p.walletBalance)}` : ""
+    }${p.exportedAt ? ` · 导出于 ${p.exportedAt.slice(0, 16).replace("T", " ")}` : ""}`;
+    els.saveImportModeMerge.checked = true;
+  }
+
+  els.saveImportReloadWrap.hidden = !(affectsActive && saveStore.isPersistent());
+  els.chkSaveImportReload.checked = true;
+  els.saveImportPreview.hidden = false;
+}
+
+function executePendingImport() {
+  const pending = state.saveModal.pendingImport;
+  if (!pending) return;
+
+  const mode = els.saveImportModeReplace.checked ? "replace" : "merge";
+  const shouldReload =
+    !els.saveImportReloadWrap.hidden && els.chkSaveImportReload.checked && Boolean(state.currentGame);
+  const { parsed } = pending;
+
+  if (parsed.kind === "game-save") {
+    const res = saveStore.importGameSave(parsed.payload, {
+      expectedSlug: pending.sourceTab === "game" ? state.currentGame?.slug || "" : "",
+      mode,
+      onMergeEntitlements: (slug, ents) => wallet.mergeGameEntitlements(slug, ents),
+    });
+    if (!res.ok) {
+      showToast(res.message || "导入失败");
+      return;
+    }
+    clearPendingImport();
+    renderSaveModal();
+    showToast(`已导入 ${getGameTitleBySlug(res.slug) || res.slug} 存档（${res.slotCount} 个槽位）`);
+  } else {
+    const res = saveStore.importFullArchive(parsed.payload, {
+      mode,
+      onImportWallet: (snap, opts) => wallet.importSnapshot(snap, opts),
+      onImportPreferences: (prefs) => {
+        if (prefs.theme === "dark" || prefs.theme === "light") {
+          applyTheme(prefs.theme);
+        }
+        if (typeof prefs.muted === "boolean") {
+          state.muted = prefs.muted;
+          setMuted(state.muted);
+          syncMuteUI();
+          stage?.setMuted(state.muted);
+        }
+      },
+    });
+    clearPendingImport();
+    renderSaveModal();
+    showToast(
+      `已${mode === "replace" ? "覆盖恢复" : "合并导入"}全站档案（${res.importedSlugs.length} 款作品）`
+    );
+  }
+
+  if (shouldReload && state.currentGame) {
+    stage?.restart();
+  }
+}
+
+async function handleStageSaveRequest(type, msg, game) {
+  const slug = game?.slug || "";
+  if (!slug) {
+    return { ok: false, code: "INVALID_DATA", message: "未识别当前游戏" };
+  }
+
+  if (type === "EDG_SAVE_QUERY") {
+    const record = saveStore.getRecordEnvelope(slug);
+    return {
+      ok: true,
+      persistent: saveStore.isPersistent(),
+      bytes: saveStore.getRecordBytes(slug),
+      updatedAt: record.updatedAt,
+      record,
+    };
+  }
+
+  if (type === "EDG_SAVE_SET") {
+    return saveStore.setSlot(slug, msg.slot, msg.data, {
+      schemaVersion: msg.schemaVersion,
+      label: msg.label,
+      summary: msg.summary,
+      source: "game",
+    });
+  }
+
+  if (type === "EDG_SAVE_REMOVE") {
+    return saveStore.removeSlot(slug, msg.slot, { source: "game" });
+  }
+
+  if (type === "EDG_SAVE_CLEAR") {
+    return saveStore.clearGame(slug, { source: "game" });
+  }
+
+  if (type === "EDG_SAVE_OPEN_MANAGER") {
+    openSaveModal({ tab: msg.tab === "all" ? "all" : "game" });
+    return { ok: true };
+  }
+
+  return { ok: false, code: "UNKNOWN_REQUEST" };
 }
 
 /* ==========================================================================
@@ -1351,6 +1734,7 @@ function closeGameStage({ updateHistory = "push" } = {}) {
       entitlements: wallet.getGameEntitlements(state.pendingIap.game?.slug || ""),
     });
   }
+  closeSaveModal();
   closeLightbox();
   stage?.unload();
   state.currentGame = null;
@@ -1411,6 +1795,24 @@ function openDownloadModal(game) {
   els.downloadZipSize.textContent = summary.estZipLabel;
   els.downloadHtmlSize.textContent = "1 个 HTML 文件";
   els.downloadFolderName.textContent = `${summary.names.folderName}/`;
+
+  // Check if current game has local save slots or unlocked entitlements to offer seed injection
+  const rec = saveStore.getRecord(game.slug);
+  const slotCount = rec ? Object.keys(rec.slots || {}).length : 0;
+  const saveBytes = saveStore.getRecordBytes(game.slug);
+  const entCount = Object.keys(wallet.getGameEntitlements(game.slug)).length;
+  if (slotCount > 0 || entCount > 0) {
+    const parts = [];
+    if (slotCount > 0) parts.push(`${slotCount} 个存档槽位（${formatSaveBytes(saveBytes)}）`);
+    if (entCount > 0) parts.push(`${entCount} 项已购解锁`);
+    els.downloadSeedSummary.textContent = `已检测到 ${parts.join("与 ")}，打包进离线版后双击即可无缝续玩`;
+    els.chkDownloadIncludeSave.checked = true;
+    els.downloadSeedWrap.hidden = false;
+  } else {
+    els.chkDownloadIncludeSave.checked = false;
+    els.downloadSeedWrap.hidden = true;
+  }
+
   setDownloadBusy(false);
 
   els.downloadModal.hidden = false;
@@ -1436,20 +1838,38 @@ async function handleOfflineDownload(mode) {
   const game = state.downloadModal.game;
   if (!game || state.downloadModal.busy) return;
 
+  const includeSeed = !els.downloadSeedWrap.hidden && els.chkDownloadIncludeSave.checked;
+  const entitlements = wallet.getGameEntitlements(game.slug);
+  const seedSave = includeSeed ? saveStore.buildSeedPayload(game.slug, { entitlements }) : null;
+  const saveBackupJson = includeSeed
+    ? JSON.stringify(
+        saveStore.buildGameExport(game.slug, { title: game.title, entitlements }),
+        null,
+        2
+      )
+    : null;
+
   setDownloadBusy(true, mode === "zip" ? "正在准备完整离线包…" : "正在生成单文件离线版…");
   try {
     if (mode === "zip") {
       const info = await downloadGameZip(game, {
         onProgress: (msg) => setDownloadBusy(true, msg),
+        seedSave,
+        saveBackupJson,
       });
       setDownloadBusy(false);
-      showToast(`已开始下载 ${info.fileName}（${info.sizeLabel}）`);
+      showToast(
+        `已开始下载 ${info.fileName}（${info.sizeLabel}${seedSave ? " · 含当前存档" : ""}）`
+      );
     } else {
       const info = await downloadGameStandaloneHtml(game, {
         onProgress: (msg) => setDownloadBusy(true, msg),
+        seedSave,
       });
       setDownloadBusy(false);
-      showToast(`已开始下载 ${info.fileName}（${info.sizeLabel}）`);
+      showToast(
+        `已开始下载 ${info.fileName}（${info.sizeLabel}${seedSave ? " · 含当前存档" : ""}）`
+      );
     }
   } catch (err) {
     console.error("[EveryDayGame] Offline export failed:", err);
@@ -1657,6 +2077,176 @@ function bindEvents() {
     handleOfflineDownload("html");
   });
 
+  // Unified Local Save Manager controls
+  els.saveTriggers.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openSaveModal({ tab: btn.dataset.saveTab || "all" });
+    });
+  });
+  els.btnSaveClose.addEventListener("click", closeSaveModal);
+  els.saveModal.addEventListener("click", (e) => {
+    if (e.target === els.saveModal) closeSaveModal();
+  });
+
+  els.btnSaveTabGame.addEventListener("click", () => {
+    if (!state.currentGame) return;
+    state.saveModal.tab = "game";
+    clearPendingImport();
+    renderSaveModal();
+  });
+  els.btnSaveTabAll.addEventListener("click", () => {
+    state.saveModal.tab = "all";
+    clearPendingImport();
+    renderSaveModal();
+  });
+
+  els.btnSaveGameExport.addEventListener("click", () => {
+    const game = state.currentGame;
+    if (!game) return;
+    const payload = saveStore.buildGameExport(game.slug, {
+      title: game.title,
+      entitlements: wallet.getGameEntitlements(game.slug),
+    });
+    triggerJsonDownload(payload, `${game.slug}-save-${getDateStamp()}.edg-save.json`);
+    showToast(`已导出「${game.title}」存档文件`);
+  });
+
+  els.btnSaveGameCopyCode.addEventListener("click", async () => {
+    const game = state.currentGame;
+    if (!game) return;
+    const payload = saveStore.buildGameExport(game.slug, {
+      title: game.title,
+      entitlements: wallet.getGameEntitlements(game.slug),
+    });
+    const encoded = await encodeSaveCode(payload);
+    if (!encoded.ok) {
+      showToast(encoded.message || "生成存档码失败");
+      return;
+    }
+    els.saveCodeTextarea.value = encoded.code;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(encoded.code);
+        showToast(
+          `已复制存档码（${encoded.codeLength} 字符）${
+            encoded.overSoftLimit ? " · 体积较大建议改用文件导出" : ""
+          }`
+        );
+      } else {
+        els.saveCodeTextarea.select();
+        showToast("已生成存档码至输入框，请手动复制");
+      }
+    } catch {
+      els.saveCodeTextarea.select();
+      showToast("已生成存档码至输入框，请手动复制");
+    }
+  });
+
+  els.btnSaveGameImportFile.addEventListener("click", () => {
+    state.saveModal.fileTargetTab = "game";
+    els.saveFileInput.value = "";
+    els.saveFileInput.click();
+  });
+
+  els.btnSaveAllImportFile.addEventListener("click", () => {
+    state.saveModal.fileTargetTab = "all";
+    els.saveFileInput.value = "";
+    els.saveFileInput.click();
+  });
+
+  els.saveFileInput.addEventListener("change", async () => {
+    const file = els.saveFileInput.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      await prepareSaveImport(text, state.saveModal.fileTargetTab);
+    } catch {
+      showToast("读取存档文件失败");
+    }
+  });
+
+  els.btnSaveCodeImport.addEventListener("click", async () => {
+    const raw = els.saveCodeTextarea.value.trim();
+    if (!raw) {
+      showToast("请先粘贴存档码或 JSON 内容");
+      return;
+    }
+    await prepareSaveImport(raw, "game");
+  });
+
+  els.btnSaveImportCancel.addEventListener("click", clearPendingImport);
+  els.btnSaveImportConfirm.addEventListener("click", executePendingImport);
+
+  els.btnSaveGameClear.addEventListener("click", () => {
+    const game = state.currentGame;
+    if (!game) return;
+    if (!state.saveModal.clearArmed) {
+      state.saveModal.clearArmed = true;
+      els.btnSaveGameClear.textContent = "再次点击确认清空";
+      els.btnSaveGameClear.classList.add("is-confirming");
+      clearTimeout(saveClearTimer);
+      saveClearTimer = setTimeout(resetSaveClearGuard, 3500);
+      return;
+    }
+    saveStore.clearGame(game.slug, { source: "clear" });
+    resetSaveClearGuard();
+    renderSaveModal();
+    showToast(`已清空「${game.title}」本地存档`);
+  });
+
+  els.saveGameSlotsList.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-save-del-slot]");
+    if (!btn || !state.currentGame) return;
+    const slotName = btn.dataset.saveDelSlot;
+    saveStore.removeSlot(state.currentGame.slug, slotName, { source: "clear" });
+    renderSaveModal();
+    showToast(`已删除存档槽位「${slotName}」`);
+  });
+
+  els.btnSaveAllExport.addEventListener("click", () => {
+    const archive = saveStore.buildFullArchiveExport({
+      walletSnapshot: wallet.getSnapshot(),
+      preferences: { theme: state.theme, muted: state.muted },
+    });
+    triggerJsonDownload(archive, `everydaygame-archive-${getDateStamp()}.edg-archive.json`);
+    showToast("已开始下载全站总档案备份（.edg-archive.json）");
+  });
+
+  els.saveAllGamesList.addEventListener("click", (e) => {
+    const exportBtn = e.target.closest("[data-save-export-slug]");
+    if (exportBtn) {
+      const slug = exportBtn.dataset.saveExportSlug;
+      const game = state.games.find((g) => g.slug === slug);
+      const payload = saveStore.buildGameExport(slug, {
+        title: game?.title || "",
+        entitlements: wallet.getGameEntitlements(slug),
+      });
+      triggerJsonDownload(payload, `${slug}-save-${getDateStamp()}.edg-save.json`);
+      showToast(`已导出 ${game ? game.title : slug} 存档文件`);
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-save-del-slug]");
+    if (delBtn) {
+      const slug = delBtn.dataset.saveDelSlug;
+      if (state.saveModal.deleteArmedSlug !== slug) {
+        state.saveModal.deleteArmedSlug = slug;
+        clearTimeout(saveDeleteTimer);
+        saveDeleteTimer = setTimeout(() => {
+          state.saveModal.deleteArmedSlug = "";
+          if (state.saveModal.open) renderSaveModal();
+        }, 3500);
+        renderSaveModal();
+        return;
+      }
+      state.saveModal.deleteArmedSlug = "";
+      clearTimeout(saveDeleteTimer);
+      saveStore.clearGame(slug, { source: "clear" });
+      renderSaveModal();
+      showToast(`已删除 ${getGameTitleBySlug(slug) || slug} 的本地存档`);
+    }
+  });
+
   // HUD action & inspiration screenshot delegation
   els.hudContent.addEventListener("click", (e) => {
     const shotBtn = e.target.closest("[data-hud-shot-index]");
@@ -1749,6 +2339,14 @@ function bindEvents() {
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
         stepLightbox(1);
+      }
+      return;
+    }
+
+    if (state.saveModal.open) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeSaveModal();
       }
       return;
     }
@@ -1859,12 +2457,30 @@ async function init() {
       entitlements: wallet.getGameEntitlements(slug),
     }),
     onWalletRequest: handleStageWalletRequest,
+    getSaveState: (slug) => ({
+      persistent: saveStore.isPersistent(),
+      limitBytes: MAX_GAME_SAVE_BYTES,
+      record: saveStore.getRecordEnvelope(slug),
+    }),
+    onSaveRequest: handleStageSaveRequest,
+  });
+
+  saveStore.subscribe(({ slug, reason, slot, record }) => {
+    if (state.saveModal.open) {
+      renderSaveModal();
+    }
+    if (state.currentGame?.slug === slug && reason !== "game") {
+      stage?.syncSave({ record, reason, slot });
+    }
   });
 
   renderWalletPacks();
   syncWalletUI({ animate: false });
   wallet.subscribe(({ delta, reason }) => {
     syncWalletUI({ animate: delta !== 0 });
+    if (state.saveModal.open) {
+      renderSaveModal();
+    }
     stage?.syncWallet({
       balance: wallet.getBalance(),
       delta,

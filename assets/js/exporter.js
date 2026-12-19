@@ -176,9 +176,16 @@ export function getGamePackageSummary(game) {
   };
 }
 
-export async function downloadGameZip(game, { onProgress } = {}) {
+export async function downloadGameZip(
+  game,
+  { onProgress, seedSave = null, saveBackupJson = null } = {}
+) {
   const fileMap = await loadGameFileMap(game, { onProgress });
-  const result = await assembleGameOfflinePackage(game, fileMap, { onProgress });
+  const result = await assembleGameOfflinePackage(game, fileMap, {
+    onProgress,
+    seedSave,
+    saveBackupJson,
+  });
   const blob = new Blob([result.zipBytes], { type: "application/zip" });
   triggerBlobDownload(blob, result.names.zipFileName);
   return {
@@ -189,10 +196,13 @@ export async function downloadGameZip(game, { onProgress } = {}) {
   };
 }
 
-export async function downloadGameStandaloneHtml(game, { onProgress } = {}) {
+export async function downloadGameStandaloneHtml(
+  game,
+  { onProgress, seedSave = null } = {}
+) {
   const fileMap = await loadGameFileMap(game, { onProgress });
   onProgress?.("正在封装单文件离线网页…");
-  const html = buildStandalonePlayHtml(game, fileMap);
+  const html = buildStandalonePlayHtml(game, fileMap, { seedSave });
   const names = getExportNames(game);
   const blob = new Blob([html], { type: "text/html;charset=utf-8" });
   triggerBlobDownload(blob, names.standaloneFileName);
