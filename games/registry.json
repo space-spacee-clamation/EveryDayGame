@@ -3,6 +3,171 @@
   "generatedBy": "scripts/build-registry.mjs",
   "games": [
     {
+      "slug": "002-pulse-fall",
+      "issue": 2,
+      "title": "落拍 · PULSE FALL",
+      "summary": "单手滑动，蓄势落拍。长按放慢时间，在上升的灰层中找准空隙，连续消行奏出上行音阶。",
+      "createdAt": "2026-12-23",
+      "duration": "3–8 分钟",
+      "tech": "Three.js",
+      "aspectRatio": "9 / 17",
+      "entry": "index.html",
+      "cover": "cover.svg",
+      "tags": [
+        "益智",
+        "消除",
+        "单手",
+        "3D"
+      ],
+      "save": {
+        "enabled": true,
+        "summary": "保存个人最高分和新手引导状态",
+        "slots": {
+          "default": "最高分",
+          "tutorial": "新手引导"
+        }
+      },
+      "howToPlay": "把形状各异的落块拼成完整的横行。连续多块消行，音阶逐级升高。灰层会从底部升起，补全缺口就能一同消除。\n长按进入缓速，保持按住向左或右拖动可逐档旋转。松手即可恢复平移，向下滑动立即落地锁定。\n电脑上用 A、D 平移，W 顺时针旋转，Q 逆时针旋转，S 快降，按住 Shift 减速。",
+      "controls": [
+        {
+          "keys": "左右拖动 / A D",
+          "action": "平移"
+        },
+        {
+          "keys": "轻点 / W",
+          "action": "顺时针旋转"
+        },
+        {
+          "keys": "上滑 / Q",
+          "action": "逆时针旋转"
+        },
+        {
+          "keys": "下滑 / S / 空格",
+          "action": "快降锁定"
+        },
+        {
+          "keys": "长按 / Shift",
+          "action": "缓速"
+        },
+        {
+          "keys": "P / Esc",
+          "action": "暂停或继续"
+        }
+      ],
+      "inspiration": {
+        "platform": "原创",
+        "author": "",
+        "date": "",
+        "sourceUrl": "",
+        "quote": "",
+        "note": "从地铁通勤时的单手操作出发，用不同尺寸的落块、缓速手势和逐层叠加的音乐表现每一次消行。",
+        "screenshots": []
+      },
+      "package": {
+        "files": [
+          {
+            "path": "assets/audio/clear.wav",
+            "size": 59564
+          },
+          {
+            "path": "assets/audio/clear2.wav",
+            "size": 59564
+          },
+          {
+            "path": "assets/audio/groove.mp3",
+            "size": 1601324
+          },
+          {
+            "path": "assets/audio/land.wav",
+            "size": 30860
+          },
+          {
+            "path": "assets/audio/land2.wav",
+            "size": 31436
+          },
+          {
+            "path": "assets/audio/move.wav",
+            "size": 7436
+          },
+          {
+            "path": "assets/audio/move2.wav",
+            "size": 8588
+          },
+          {
+            "path": "assets/audio/sand.wav",
+            "size": 44588
+          },
+          {
+            "path": "assets/audio/swish.wav",
+            "size": 16652
+          },
+          {
+            "path": "assets/audio/turn.wav",
+            "size": 11084
+          },
+          {
+            "path": "assets/audio/turn2.wav",
+            "size": 10892
+          },
+          {
+            "path": "audio.js",
+            "size": 5883
+          },
+          {
+            "path": "cover.svg",
+            "size": 3798
+          },
+          {
+            "path": "index.html",
+            "size": 5464
+          },
+          {
+            "path": "input.js",
+            "size": 5233
+          },
+          {
+            "path": "logic.js",
+            "size": 7994
+          },
+          {
+            "path": "main.js",
+            "size": 8096
+          },
+          {
+            "path": "meta.json",
+            "size": 1598
+          },
+          {
+            "path": "paint.js",
+            "size": 12470
+          },
+          {
+            "path": "render.js",
+            "size": 7779
+          },
+          {
+            "path": "style.css",
+            "size": 10225
+          },
+          {
+            "path": "tutorial.js",
+            "size": 1677
+          }
+        ],
+        "sharedDeps": [
+          {
+            "path": "assets/js/edg-sdk.js",
+            "size": 81734
+          },
+          {
+            "path": "assets/vendor/three.module.min.js",
+            "size": 691648
+          }
+        ],
+        "totalBytes": 2725587
+      }
+    },
+    {
       "slug": "001-skull-dice",
       "issue": 1,
       "title": "怒下头骨",
@@ -88,7 +253,7 @@
           },
           {
             "path": "assets/js/rules.js",
-            "size": 91569
+            "size": 92191
           },
           {
             "path": "assets/js/ui.js",
@@ -121,7 +286,7 @@
             "size": 691648
           }
         ],
-        "totalBytes": 1842540
+        "totalBytes": 1843162
       }
     }
   ]
