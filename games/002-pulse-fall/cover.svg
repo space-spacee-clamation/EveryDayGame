@@ -21,33 +21,37 @@
   </defs>
   <path fill="url(#field)" d="M0 0h960v540H0z"/>
   <path fill="url(#dots)" d="M0 0h960v540H0z"/>
-  <g transform="translate(650 245) rotate(12)">
-    <path d="M-84-360H166V60H-84Z" fill="url(#trail)" opacity=".6"/>
-    <path d="M-92-305V60m-21-201V-40M181-300V70m12-188V0" stroke="url(#trail)" stroke-width="4"/>
+  <g transform="translate(695 234) rotate(12) scale(.87)">
+    <path d="M-169-360H166V60H-169Z" fill="url(#trail)" opacity=".6"/>
+    <path d="M-177-305V60m-21-201V-40M181-300V70m12-188V0" stroke="url(#trail)" stroke-width="4"/>
     <g color="#cefa48">
-      <use xlink:href="#block" x="-85"/><use xlink:href="#block"/><use xlink:href="#block" x="85"/>
+      <use xlink:href="#block" x="-170"/><use xlink:href="#block" x="-85"/><use xlink:href="#block"/><use xlink:href="#block" x="85"/>
     </g>
     <g color="#b497ff">
-      <use xlink:href="#block" x="-255" y="85"/><use xlink:href="#block" x="-170" y="85"/><use xlink:href="#block" x="-170" y="170"/>
-      <use xlink:href="#block" x="-85" y="170"/><use xlink:href="#block" x="-85" y="255"/>
+      <use xlink:href="#block" x="-255" y="85"/><use xlink:href="#block" x="-340" y="170"/>
+      <use xlink:href="#block" x="-255" y="170"/><use xlink:href="#block" x="-170" y="170"/>
     </g>
     <g color="#ff813a">
-      <use xlink:href="#block" x="170" y="-85"/><use xlink:href="#block" x="170"/><use xlink:href="#block" x="255"/>
-      <use xlink:href="#block" x="85" y="85"/><use xlink:href="#block" x="170" y="85"/>
+      <use xlink:href="#block" x="170" y="-85"/><use xlink:href="#block" x="170"/>
+      <use xlink:href="#block" x="170" y="85"/><use xlink:href="#block" x="255" y="85"/>
     </g>
     <g color="#5a92ff">
-      <use xlink:href="#block" x="255" y="85"/><use xlink:href="#block" x="255" y="170"/><use xlink:href="#block" x="340" y="170"/>
+      <use xlink:href="#block" x="85" y="170"/><use xlink:href="#block" x="170" y="170"/>
+      <use xlink:href="#block" x="255" y="170"/><use xlink:href="#block" x="255" y="255"/>
     </g>
     <g color="#ffcf57">
-      <use xlink:href="#block" x="-170" y="255"/><use xlink:href="#block" x="-255" y="255"/><use xlink:href="#block" x="-255" y="170"/>
+      <use xlink:href="#block" x="-340" y="255"/><use xlink:href="#block" x="-255" y="255"/>
+      <use xlink:href="#block" x="-340" y="340"/><use xlink:href="#block" x="-255" y="340"/>
     </g>
     <g color="#ff6187">
-      <use xlink:href="#block" x="-340" y="170"/><use xlink:href="#block" x="-340" y="255"/><use xlink:href="#block" x="-425" y="255"/>
+      <use xlink:href="#block" x="-425" y="170"/><use xlink:href="#block" x="-425" y="255"/>
+      <use xlink:href="#block" x="-510" y="255"/><use xlink:href="#block" x="-510" y="340"/>
     </g>
     <g color="#60daf8">
-      <use xlink:href="#block" x="0" y="255"/><use xlink:href="#block" x="0" y="170"/><use xlink:href="#block" x="85" y="170"/><use xlink:href="#block" x="170" y="170"/>
+      <use xlink:href="#block" x="-85" y="170"/><use xlink:href="#block" y="170"/>
+      <use xlink:href="#block" x="-170" y="255"/><use xlink:href="#block" x="-85" y="255"/>
     </g>
-    <path d="M-80 90h155v73H-80Z" fill="#deff69" fill-opacity=".06" stroke="#deff69" stroke-width="3" stroke-dasharray="7 5"/>
+    <path d="M-165 90h73v73h-73ZM-80 90h73v73h-73ZM5 90h73v73H5ZM90 90h73v73H90Z" fill="#deff69" fill-opacity=".06" stroke="#deff69" stroke-width="3" stroke-dasharray="7 5"/>
   </g>
   <g transform="translate(63 198) skewX(-12)" fill="#fff8dc">
     <path d="M0-179h12l-8 33H-8zm17 0h12l-8 33H9zm17 0h12l-8 33H26z" fill="#d4ff54" transform="translate(0 31)"/>

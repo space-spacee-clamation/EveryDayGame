@@ -1,4 +1,4 @@
-import { Game } from './logic.js'
+import { Game, SHAPES } from './logic.js'
 import { bindInput } from './input.js'
 import { createRenderer } from './render.js'
 import { Sound } from './audio.js'
@@ -15,12 +15,17 @@ const controls = bindInput(document.body, name => (tutorial ?? game).action(name
   () => mode === 'play' || mode === 'tutorial')
 
 host.save.configure({ floatingButton: false })
-const readBest = () => {
+let pieces
+const pieceSummary = ({ tri, penta }) => [tri && '三格', penta && '五格'].filter(Boolean).join('＋') || '标准'
+function readSave() {
   const save = host.save.get('default', { schemaVersion:1, fallback:() => ({ best:0 }) })
   best = Number.isSafeInteger(save?.best) ? save.best : 0
+  const saved = host.save.get('pieces', { schemaVersion:1 })
+  pieces = { tri:saved?.tri === true, penta:saved?.penta === true }
+  el('pieceSummary').textContent = pieceSummary(pieces)
 }
-const saveReady = host.save.ready().then(readBest)
-host.save.onChange(readBest)
+const saveReady = host.save.ready().then(readSave)
+host.save.onChange(readSave)
 function saveBest() {
   if (game.state.score <= best) return
   best = game.state.score
@@ -28,14 +33,22 @@ function saveBest() {
 }
 
 // The attract screen is a separate board. It never modifies the upcoming game.
-const colors = [null,'#c0ee45','#ff8739','#5cd5ee','#c196ff','#ff657d','#ffd260','#5391ff']
+const standard = Object.fromEntries(SHAPES.filter(s => s.cells.length === 4).map(s => [s.id, s]))
+const stack = [
+  'S........',
+  'SS......I',
+  'TSJ...OOI',
+  'TTJ..LOOI',
+  'TJJ..LZZI',
+  'IIII.LLZZ'
+]
 const demo = {
   ...game.state, preview:true,
   grid:Array.from({length:17},(_,i) =>
-    [...(['440000000','744000022','774000332','766001133','566601776','553301776'][i-11] || '000000000')].map(n => colors[n])),
-  active:{ color:colors[1], cells:[[3,2],[4,2],[5,2]] },
+    [...(stack[i-11] || '.........')].map(id => standard[id]?.color ?? null)),
+  active:{ color:standard.T.color, cells:standard.T.cells.map(([x,y]) => [x+3,y+1]) },
   ghostY:11,
-  next:{ color:colors[2], cells:[[0,0],[0,1],[1,1]] }
+  next:standard.L
 }
 const scoreLabel = n => String(n).padStart(6,'0')
 let previousShape
@@ -47,16 +60,49 @@ function updateHUD(s) {
   el('warning').classList.toggle('show',s.garbageIn <= 2500)
   if (s.next === previousShape) return
   previousShape = s.next
-  const preview = el('preview')
-  const { cells, color } = s.next
+  drawShape(el('preview'), s.next)
+}
+function drawShape(preview, { cells, color }, tileSize) {
   const cols = Math.max(...cells.map(([x])=>x))+1, rows = Math.max(...cells.map(([,y])=>y))+1
-  const size = Math.min(preview.clientWidth/cols,preview.clientHeight/rows)
-  preview.style.gridTemplate = 'repeat('+rows+', '+size+'px) / repeat('+cols+', '+size+'px)'
+  const size = tileSize ?? Math.min(preview.clientWidth/cols,preview.clientHeight/rows) + 'px'
+  preview.style.gridTemplate = 'repeat('+rows+', '+size+') / repeat('+cols+', '+size+')'
   preview.replaceChildren(...cells.map(([x,y]) => {
     const tile = document.createElement('i')
     Object.assign(tile.style,{ gridColumn:x+1, gridRow:y+1, backgroundColor:color })
     return tile
   }))
+}
+for (const group of document.querySelectorAll('.shapes')) {
+  for (const shape of SHAPES.filter(s => s.cells.length === Number(group.dataset.size))) {
+    const preview = document.createElement('span')
+    drawShape(preview, shape, 'var(--tile)')
+    group.append(preview)
+  }
+}
+const settings = el('pieces')
+// A short landscape board has room for one secondary action below Start.
+const shortScreen = matchMedia('(min-aspect-ratio: 4/5) and (max-height: 430px)')
+function placeSettings() {
+  document.querySelector(shortScreen.matches ? 'aside' : '.menu').append(el('pieceSettings'))
+}
+shortScreen.addEventListener('change', placeSettings)
+placeSettings()
+el('pieceSettings').onclick = async () => {
+  await saveReady
+  if (mode !== 'ready') return
+  el('tri').checked = pieces.tri
+  el('penta').checked = pieces.penta
+  settings.showModal()
+}
+el('piecesDone').onclick = () => {
+  const tri = el('tri').checked, penta = el('penta').checked
+  if (tri !== pieces.tri || penta !== pieces.penta) {
+    pieces = { tri, penta }
+    const summary = pieceSummary(pieces)
+    el('pieceSummary').textContent = summary
+    host.save.set('pieces', pieces, { schemaVersion:1, label:'方块设置', summary })
+  }
+  settings.close()
 }
 const currentBoard = () => mode === 'ready' ? demo : tutorial?.state ?? game.state
 new ResizeObserver(() => {
@@ -101,7 +147,7 @@ async function start(replay) {
   // Start both audio APIs inside the gesture, before waiting on host storage.
   audio.play()
   await saveReady
-  if (mode !== 'ready') return
+  if (mode !== 'ready' || settings.open) return
   if (!replay && tutorialSeen()) return play(true)
   document.activeElement?.blur()
   view.reset()
@@ -121,7 +167,7 @@ function play(reset) {
     controls.cancel()
     tutorial = null
     view.reset()
-    game.reset()
+    game.reset(pieces)
   }
   document.activeElement?.blur()
   setMode('play')
@@ -145,6 +191,7 @@ function showResult(next) {
   el('record').textContent = (improved && ended ? '新纪录  ' : '个人最高  ') + scoreLabel(best)
   el('resume').textContent = ended ? '再来一局' : '继续游戏'
   el('restart').hidden = ended
+  el('home').hidden = !ended
 }
 function refreshMute() {
   const muted = host.muted || localMute
@@ -173,12 +220,20 @@ bindButton(el('pause'), pause)
 bindButton(el('skip'), finishTutorial)
 el('restart').onclick = () => play(true)
 el('resume').onclick = () => play(mode === 'over')
+el('home').onclick = () => {
+  view.reset()
+  setMode('ready')
+  updateHUD(demo)
+  el('start').focus()
+}
 el('stage').addEventListener('click',e => {
-  if (mode === 'ready') start(el('replay').contains(e.target))
+  if (mode === 'ready' && !settings.open && !e.target.closest('#pieceSettings, #result')) {
+    start(el('replay').contains(e.target))
+  }
 })
 window.addEventListener('keydown',e => {
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-  if (e.target.closest?.('button') && ['Space','Enter'].includes(e.code)) return
+  if (settings.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (e.target.closest?.('button') && ['Space','Enter','ShiftLeft','ShiftRight'].includes(e.code)) return
   if (['KeyP','Escape'].includes(e.code)) {
     if (mode === 'play') showResult('pause')
     else if (mode === 'pause') play(false)

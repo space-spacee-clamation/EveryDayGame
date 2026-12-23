@@ -34,7 +34,13 @@
         <button id="start" class="action" type="button">
           <svg viewBox="0 0 16 16"><path d="M3 1L15 8 3 15Z"/></svg>开始游戏
         </button>
-        <button id="replay" type="button">新手练习</button>
+        <div class="menu">
+          <button id="replay" type="button">新手练习</button>
+          <button id="pieceSettings" type="button" aria-haspopup="dialog" aria-controls="pieces">
+            方块设置<span id="pieceSummary">标准</span>
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 2 6 6-6 6"/></svg>
+          </button>
+        </div>
       </div>
       <section id="tutorial" data-step="1" aria-label="新手练习" hidden>
         <div class="lesson-nav">
@@ -91,6 +97,7 @@
         <p id="record"></p>
         <button class="action" id="resume">继续游戏</button>
         <button id="restart">重新开始</button>
+        <button id="home" hidden>返回首页</button>
       </section>
     </section>
     <aside>
@@ -117,5 +124,21 @@
       </div>
     </aside>
   </main>
+  <dialog id="pieces" aria-labelledby="pieceTitle">
+    <h2 id="pieceTitle">方块设置</h2>
+    <div class="pieceGroup">
+      <div class="pieceLabel">标准四格 <small>始终开启</small></div>
+      <div class="shapes" data-size="4" role="img" aria-label="I、O、T、L、J、S、Z 七种四格方块"></div>
+    </div>
+    <label class="pieceGroup">
+      <span class="pieceLabel">三格扩展<input type="checkbox" role="switch" id="tri"></span>
+      <span class="shapes" data-size="3" aria-hidden="true"></span>
+    </label>
+    <label class="pieceGroup">
+      <span class="pieceLabel">五格扩展<input type="checkbox" role="switch" id="penta"></span>
+      <span class="shapes" data-size="5" aria-hidden="true"></span>
+    </label>
+    <button class="action" type="button" id="piecesDone">完成</button>
+  </dialog>
 </body>
 </html>

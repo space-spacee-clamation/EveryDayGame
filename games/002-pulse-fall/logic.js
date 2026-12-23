@@ -2,16 +2,20 @@ const WIDTH = 9, HEIGHT = 17;
 const FALL_MS = 850, LOCK_MS = 450, MAX_RESETS = 8, CLEAR_MS = 350;
 const SLOW_SPEED = 0.15, SLOW_IN = 80, SLOW_HOLD = 400, SLOW_OUT = 600;
 
-// The first cell is the hinge. Small shapes occur twice per shuffle to
-// give a player working in a narrow well frequent ways to repair a gap.
-const shapes = [
-  { color: '#c0ee45', cells: [[1,0],[0,0],[2,0]] },
-  { color: '#ff8739', cells: [[0,1],[0,0],[1,1]] },
-  { color: '#5cd5ee', cells: [[1,1],[0,1],[1,0],[2,0]] },
-  { color: '#c196ff', cells: [[1,1],[0,1],[1,0],[0,2],[2,0]] },
-  { color: '#ff657d', cells: [[1,1],[0,1],[0,0],[2,1],[2,0]] },
-  { color: '#ffd260', cells: [[1,0],[0,0],[0,1],[1,1],[2,0]] },
-  { color: '#5391ff', cells: [[1,1],[0,1],[0,0],[2,1]] },
+// The first cell is the hinge. Preview and spawn share these coordinates.
+export const SHAPES = [
+  { id: 'I', color: '#c0ee45', cells: [[2,0],[0,0],[1,0],[3,0]] },
+  { id: 'O', color: '#ffd260', cells: [[0,0],[1,0],[0,1],[1,1]] },
+  { id: 'T', color: '#c196ff', cells: [[1,1],[0,1],[1,0],[2,1]] },
+  { id: 'L', color: '#ff8739', cells: [[1,1],[0,1],[2,1],[2,0]] },
+  { id: 'J', color: '#5391ff', cells: [[1,1],[0,1],[0,0],[2,1]] },
+  { id: 'S', color: '#5cd5ee', cells: [[1,1],[0,1],[1,0],[2,0]] },
+  { id: 'Z', color: '#ff657d', cells: [[1,1],[2,1],[0,0],[1,0]] },
+  { id: 'I3', color: '#52eba9', cells: [[1,0],[0,0],[2,0]] },
+  { id: 'L3', color: '#ff9ccc', cells: [[0,1],[0,0],[1,1]] },
+  { id: 'W5', color: '#8874ff', cells: [[1,1],[0,1],[1,0],[0,2],[2,0]] },
+  { id: 'U5', color: '#ff5060', cells: [[1,1],[0,1],[0,0],[2,1],[2,0]] },
+  { id: 'P5', color: '#ffe995', cells: [[1,0],[0,0],[0,1],[1,1],[2,0]] },
 ];
 
 const emptyRow = () => Array(WIDTH).fill(null);
@@ -27,10 +31,14 @@ export class Game {
   constructor(onEvent = () => {}, rng = Math.random) {
     this.emit = onEvent;
     this.rng = rng;
-    this.reset();
+    this.reset({});
   }
 
-  reset() {
+  reset(options) {
+    if (options) {
+      this.pool = SHAPES.filter(({ cells }) => cells.length === 4 ||
+        (cells.length === 3 && options.tri) || (cells.length === 5 && options.penta));
+    }
     this.deck = [];
     this.gameMs = 0;
     this.recovery = SLOW_HOLD + SLOW_OUT;
@@ -45,9 +53,9 @@ export class Game {
   }
 
   draw() {
-    if (!this.deck.length) this.deck = [0, 0, 1, 1, 2, 3, 4, 5, 6];
+    if (!this.deck.length) this.deck = this.pool.slice();
     const index = Math.floor(this.rng() * this.deck.length);
-    return shapes[this.deck.splice(index, 1)[0]];
+    return this.deck.splice(index, 1)[0];
   }
 
   fits(cells, dy = 0) {
@@ -62,12 +70,12 @@ export class Game {
 
   spawn() {
     const s = this.state;
-    const { cells, color } = s.next;
+    const { id, cells, color } = s.next;
     const width = 1 + Math.max(...cells.map(([x]) => x));
     const start = shift(cells, Math.floor((WIDTH - width) / 2), 0);
     if (!this.fits(start)) return this.lose();
     s.phase = 'playing';
-    s.active = { color, cells: start };
+    s.active = { id, color, cells: start };
     s.ghostY = this.landing(start);
     s.next = this.draw();
     this.fall = this.contact = this.resets = 0;
@@ -96,9 +104,13 @@ export class Game {
   }
 
   turn(sign) {
-    const { cells } = this.state.active;
+    const { id, cells } = this.state.active;
+    if (id === 'O') return this.adjust(cells, 'rotate');
     const [[cx, cy]] = cells;
-    const rotated = cells.map(([x,y]) => [cx - sign * (y - cy), cy + sign * (x - cx)]);
+    // Both turn buttons toggle the same two I poses. Reversing the
+    // transform on the second turn avoids a one-column drift.
+    const dir = id === 'I' ? (cells[1][1] === cy ? -1 : 1) : sign;
+    const rotated = cells.map(([x,y]) => [cx - dir * (y - cy), cy + dir * (x - cx)]);
     // Keep the hinge when possible, then try nearby legal cells. The
     // visible ceiling needs the same edge handling as the floor.
     const minY = Math.min(...rotated.map(([,y]) => y));
@@ -106,7 +118,13 @@ export class Game {
     for (const dx of [0, -sign, sign]) {
       if (this.adjust(shift(rotated, dx, dy), 'rotate')) return;
     }
-    if (!dy) this.adjust(shift(rotated, 0, -1), 'rotate');
+    if (!dy && this.adjust(shift(rotated, 0, -1), 'rotate')) return;
+    // The long end of I extends two cells left or down. A flush wall
+    // or stack needs the full two-cell correction in the opposite direction.
+    if (id === 'I') {
+      const [dx, lift] = dir === 1 ? [2, 0] : [0, -2];
+      this.adjust(shift(rotated, dx, lift), 'rotate');
+    }
   }
 
   action(name) {
