@@ -11,7 +11,10 @@
   <script type="module" src="./main.js"></script>
 </head>
 <body data-mode="ready">
-  <audio id="groove" src="./assets/audio/groove.mp3" loop preload="auto" hidden></audio>
+  <audio id="lagoon" data-track src="./assets/audio/lagoon.mp3" loop preload="none" hidden></audio>
+  <audio id="groove" data-track src="./assets/audio/groove.mp3" loop preload="none" hidden></audio>
+  <audio id="prism" data-track src="./assets/audio/prism.mp3" loop preload="none" hidden></audio>
+  <audio id="orbit" data-track src="./assets/audio/orbit.mp3" loop preload="none" hidden></audio>
   <!-- The offline packager inlines these URLs. Only Web Audio plays the clips. -->
   <template id="foley">
     <audio data-clip="move" src="./assets/audio/move.wav"></audio>
@@ -20,10 +23,20 @@
     <audio data-clip="turn" src="./assets/audio/turn2.wav"></audio>
     <audio data-clip="land" src="./assets/audio/land.wav"></audio>
     <audio data-clip="land" src="./assets/audio/land2.wav"></audio>
+    <audio data-clip="press" src="./assets/audio/press.wav"></audio>
+    <audio data-clip="scatter" src="./assets/audio/scatter.wav"></audio>
     <audio data-clip="swish" src="./assets/audio/swish.wav"></audio>
     <audio data-clip="sand" src="./assets/audio/sand.wav"></audio>
     <audio data-clip="clear" src="./assets/audio/clear.wav"></audio>
     <audio data-clip="clear2" src="./assets/audio/clear2.wav"></audio>
+    <audio data-clip="slide" src="./assets/audio/slide.wav"></audio>
+    <audio data-clip="hinge" src="./assets/audio/hinge.wav"></audio>
+    <audio data-clip="seat" src="./assets/audio/seat.wav"></audio>
+    <audio data-clip="focus" src="./assets/audio/focus.wav"></audio>
+    <audio data-clip="release" src="./assets/audio/release.wav"></audio>
+    <audio data-clip="shards" src="./assets/audio/shards.wav"></audio>
+    <audio data-clip="pulse" src="./assets/audio/pulse.wav"></audio>
+    <audio data-clip="rest" src="./assets/audio/rest.wav"></audio>
   </template>
   <main aria-label="落拍" id="game">
     <section id="stage">
@@ -56,12 +69,12 @@
           <div>
             <h2>旋转方块</h2>
             <p>轻点右旋，或上滑左旋</p>
-            <small><kbd>W</kbd> 右旋　<kbd>Q</kbd> 左旋</small>
+            <small><kbd>Q</kbd> 左旋　<kbd>E</kbd> 右旋</small>
           </div>
           <div>
             <h2><span>缓速旋转</span><span>缓速中</span></h2>
             <p><span>长按片刻，再左右拖动</span><span>别松手，左右拖动旋转</span></p>
-            <small><kbd>Shift</kbd> + <kbd>W</kbd> / <kbd>Q</kbd></small>
+            <small><kbd>Shift</kbd> + <kbd>Q</kbd> / <kbd>E</kbd></small>
           </div>
           <div>
             <h2>快降消行</h2>
@@ -97,7 +110,7 @@
         <p id="record"></p>
         <button class="action" id="resume">继续游戏</button>
         <button id="restart">重新开始</button>
-        <button id="home" hidden>返回首页</button>
+        <button id="home">返回首页</button>
       </section>
     </section>
     <aside>
@@ -110,6 +123,9 @@
             <path id="audible" d="M15.5 8.5a5 5 0 0 1 0 7M18 5a9 9 0 0 1 0 14"/>
             <path id="silent" d="m16 9 6 6m-6 0 6-6"/>
           </svg>
+        </button>
+        <button id="mixButton" type="button" aria-label="音乐与音效" title="音乐与音效" aria-haspopup="dialog" aria-controls="mix">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-2v11M9 10l11-2"/><g fill="currentColor" stroke="none"><ellipse cx="6.2" cy="17.5" rx="3.9" ry="3.2"/><ellipse cx="17.2" cy="15.5" rx="3.9" ry="3.2"/></g></svg>
         </button>
         <button id="pause" type="button" aria-label="暂停">
           <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg>
@@ -124,6 +140,19 @@
       </div>
     </aside>
   </main>
+  <dialog id="mix" aria-labelledby="mixTitle" data-no-input>
+    <h2 id="mixTitle">音乐与音效</h2>
+    <div id="playlist" role="group" aria-label="配乐选择">
+      <button data-song="auto">自动轮播<small>按顺序播放全部四首配乐</small></button>
+      <button data-song="lagoon">浅湾<small>轻快巴萨诺瓦</small></button>
+      <button data-song="groove">绿荫<small>原版吉他</small></button>
+      <button data-song="prism">日棱<small>日光 · 放克</small></button>
+      <button data-song="orbit">夜航<small>夜色 · 电子爵士</small></button>
+    </div>
+    <label>配乐<input type="range" data-level="music"><output></output></label>
+    <label>音效<input type="range" data-level="effects"><output></output></label>
+    <button id="mixDone" class="action" type="button">完成</button>
+  </dialog>
   <dialog id="pieces" aria-labelledby="pieceTitle">
     <h2 id="pieceTitle">方块设置</h2>
     <div class="pieceGroup">

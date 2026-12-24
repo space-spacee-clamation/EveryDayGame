@@ -81,7 +81,10 @@ h2 { font-size:7cqw; letter-spacing:.08em; margin:0; color:var(--lime) }
   top:32%; opacity:0; pointer-events:none; color:var(--paper);
   font-size:17cqw; line-height:1; text-shadow:0 1cqw 2cqw #0006; -webkit-text-stroke:.03em;
 }
-#reward span { color:var(--lime); font-size:7cqw; letter-spacing:0 }
+#reward span {
+  color:var(--lime); font-size:6.25cqw; letter-spacing:0; white-space:nowrap;
+  text-shadow:0 .8cqw 1.5cqw #001c19,0 0 calc(var(--power,0)*5cqw) #ffda65;
+}
 aside { position:absolute; inset:0; margin:auto; width:min(98cqw,46cqh); height:min(211cqw,99cqh); container-type:inline-size; pointer-events:none }
 .brand { display:none }
 .tools { display:flex; gap:1cqw; position:absolute; right:0; top:1.6cqw }
@@ -242,4 +245,40 @@ label .shapes { justify-content:space-evenly; gap:2cqw; min-height:11cqw }
   #pieceTitle { grid-area:1/1; align-self:center; justify-self:start; font-size:6cqw }
   #piecesDone { grid-area:1/2; justify-self:end; min-height:30px; height:30px; min-width:30cqw; font-size:5cqw }
   .pieceGroup { padding:2cqw; gap:1.6cqw }
+}
+
+/* Swap the inactive pause slot for a music selector without narrowing NEXT. */
+body:is([data-mode=ready],[data-mode=pause],[data-mode=over]) #pause,
+body:not([data-mode=ready],[data-mode=pause],[data-mode=over]) #mixButton { display:none }
+#mix {
+  container-type:inline-size; width:min(360px,94vw); padding:clamp(14px,5vw,24px);
+  max-width:none; max-height:94dvh; border:1px solid #d8ffac80; border-radius:20px;
+  background:linear-gradient(145deg,#184732,#05251d 75%); color:var(--paper);
+  box-shadow:0 18px 60px #0008; touch-action:pan-y; overscroll-behavior:contain;
+}
+#mix::backdrop { background:#02130dc4; backdrop-filter:blur(6px) }
+#mix[open] { display:grid; gap:3cqw }
+#mixTitle { font-size:7cqw; text-align:center; margin-bottom:2cqw }
+#playlist { display:grid; grid-template-columns:1fr 1fr; gap:2.5cqw; margin-bottom:2cqw }
+#playlist button {
+  padding:3.6cqw; align-items:flex-start; gap:1.6cqw; flex-direction:column;
+  background:#021c17a6; border:1px solid #dbffd12e; border-radius:3cqw;
+  font-size:5cqw; font-weight:750; text-align:left;
+}
+#playlist button:first-child { grid-column:1/-1 }
+#playlist button[aria-pressed=true] { color:var(--lime); background:#d4ff5414; border-color:var(--lime) }
+#playlist small { color:#c3d8c8; font-size:3.8cqw; font-weight:400 }
+#mix label { display:grid; grid-template-columns:2.5em 1fr 3em; align-items:center; gap:2cqw; font-size:4.6cqw; font-weight:700 }
+#mix output { color:var(--lime); text-align:right; font-variant-numeric:tabular-nums }
+#mix input { width:100%; min-width:0; height:30px; accent-color:var(--lime); touch-action:none; cursor:pointer }
+#mixDone { justify-self:center; margin:1cqw 0; min-height:36px }
+@media (max-height:470px) and (min-width:520px) {
+  #mix { width:min(520px,94vw); padding:14px 20px }
+  #mix[open] { grid-template-columns:1.15fr 1fr; gap:1.6cqw 4cqw; align-items:center }
+  #mixTitle { font-size:4.2cqw; margin:0 }
+  #playlist { grid-area:1/1/5; gap:1.5cqw; margin:0 }
+  #playlist button { padding:2cqw; font-size:3.2cqw; gap:.8cqw }
+  #playlist small { font-size:2.25cqw }
+  #mix label, #mixDone { font-size:3cqw }
+  #mixDone { min-width:28cqw; height:8cqw }
 }

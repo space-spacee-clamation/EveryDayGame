@@ -2,11 +2,12 @@ import { Game, SHAPES } from './logic.js'
 import { bindInput } from './input.js'
 import { createRenderer } from './render.js'
 import { Sound } from './audio.js'
+import { bindMixer } from './music.js'
 import { createTutorial } from './tutorial.js'
-
 const el = id => document.getElementById(id)
 const host = window.EDG
 const audio = new Sound()
+bindMixer(audio)
 const view = createRenderer(el('board'))
 const game = new Game(dispatch)
 let mode = 'ready', last = performance.now(), best = 0, localMute = false
@@ -31,7 +32,6 @@ function saveBest() {
   best = game.state.score
   host.save.set('default', { best }, { schemaVersion:1, label:'最高分', summary:'个人最高分 ' + best })
 }
-
 // The attract screen is a separate board. It never modifies the upcoming game.
 const standard = Object.fromEntries(SHAPES.filter(s => s.cells.length === 4).map(s => [s.id, s]))
 const stack = [
@@ -80,6 +80,7 @@ for (const group of document.querySelectorAll('.shapes')) {
   }
 }
 const settings = el('pieces')
+const dialogsOpen = () => settings.open || el('mix').open
 // A short landscape board has room for one secondary action below Start.
 const shortScreen = matchMedia('(min-aspect-ratio: 4/5) and (max-height: 430px)')
 function placeSettings() {
@@ -112,7 +113,7 @@ new ResizeObserver(() => {
 
 function effects(event) {
   view.event(event)
-  audio.event(event)
+  audio.event(event,currentBoard())
 }
 function dispatch(event) {
   effects(event)
@@ -121,13 +122,16 @@ function dispatch(event) {
   if (event.type === 'clear') {
     const reward = el('reward')
     reward.firstElementChild.textContent = '+' + event.points
+    const count = event.rows.length
+    const rows = count + (count === 1 ? ' LINE' : ' LINES')
     reward.lastElementChild.textContent = event.combo > 1
-      ? 'COMBO ×' + event.combo
-      : event.rows.length + (event.rows.length === 1 ? ' LINE' : ' LINES')
+      ? (count > 1 ? rows + ' · ' : '') + 'COMBO ×' + event.combo
+      : rows
+    reward.style.setProperty('--power', Math.min(1,(event.combo-1)/5))
     reward.getAnimations().forEach(a => a.cancel())
     reward.animate([
       { opacity:0, scale:.7 },
-      { opacity:1, scale:1.05, offset:.15 },
+      { opacity:1, scale:1.05 + .025*Math.min(5,event.combo-1), offset:.15 },
       { opacity:1, scale:1, offset:.48 },
       { opacity:0, translate:'0 -35%' }
     ], { duration:740, easing:'ease-out', delay:65 })
@@ -139,15 +143,16 @@ function setMode(next) {
   el('pause').disabled = next !== 'play'
   el('result').hidden = next !== 'pause' && next !== 'over'
   el('tutorial').hidden = next !== 'tutorial'
-  if (next !== 'play') el('reward').getAnimations().forEach(a => a.cancel())
+  if (next !== 'play') el('reward').getAnimations().forEach(a=>a.cancel())
   last = performance.now()
 }
 const tutorialSeen = () => host.save.get('tutorial')?.seen === true
 async function start(replay) {
+  if (mode !== 'ready' || dialogsOpen()) return
   // Start both audio APIs inside the gesture, before waiting on host storage.
   audio.play()
   await saveReady
-  if (mode !== 'ready' || settings.open) return
+  if (mode !== 'ready' || dialogsOpen()) return
   if (!replay && tutorialSeen()) return play(true)
   document.activeElement?.blur()
   view.reset()
@@ -191,7 +196,6 @@ function showResult(next) {
   el('record').textContent = (improved && ended ? '新纪录  ' : '个人最高  ') + scoreLabel(best)
   el('resume').textContent = ended ? '再来一局' : '继续游戏'
   el('restart').hidden = ended
-  el('home').hidden = !ended
 }
 function refreshMute() {
   const muted = host.muted || localMute
@@ -206,44 +210,53 @@ el('sound').onclick = () => {
   refreshMute()
   el('sound').blur()
 }
-// A prior captured drag can suppress the synthesized touch click. Accept a
-// release over the same button only. Mode guards deduplicate a following click.
+// A captured board drag can suppress the next synthetic click. Handle the
+// touch release once, before a mode change puts another button under it.
 const pause = () => { if (mode === 'play') showResult('pause') }
 function bindButton(button, action) {
   button.onclick = action
-  button.addEventListener('pointerup', e => {
-    if (e.pointerType === 'touch' && e.isPrimary &&
-        button.contains(document.elementFromPoint(e.clientX,e.clientY))) action()
-  })
+  button.addEventListener('touchend', e => {
+    const touch=e.changedTouches[0]
+    if (!touch || e.touches.length || !e.cancelable) return
+    e.preventDefault()
+    if (!button.disabled && button.contains(document.elementFromPoint(touch.clientX,touch.clientY))) action()
+  }, {passive:false})
 }
 bindButton(el('pause'), pause)
 bindButton(el('skip'), finishTutorial)
-el('restart').onclick = () => play(true)
-el('resume').onclick = () => play(mode === 'over')
-el('home').onclick = () => {
+bindButton(el('restart'), () => {
+  if (mode==='pause' || mode==='over') play(true)
+})
+function resume() {
+  if (mode!=='pause' && mode!=='over') return
+  play(mode === 'over')
+}
+bindButton(el('resume'), resume)
+bindButton(el('home'), () => {
+  if (mode!=='pause' && mode!=='over') return
   view.reset()
   setMode('ready')
   updateHUD(demo)
   el('start').focus()
-}
+})
 el('stage').addEventListener('click',e => {
-  if (mode === 'ready' && !settings.open && !e.target.closest('#pieceSettings, #result')) {
+  if (mode === 'ready' && !dialogsOpen() && !e.target.closest('#pieceSettings, #result')) {
     start(el('replay').contains(e.target))
   }
 })
 window.addEventListener('keydown',e => {
-  if (settings.open || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
+  if (dialogsOpen() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.target.closest?.('button') && ['Space','Enter','ShiftLeft','ShiftRight'].includes(e.code)) return
   if (['KeyP','Escape'].includes(e.code)) {
     if (mode === 'play') showResult('pause')
     else if (mode === 'pause') play(false)
     e.preventDefault()
-  } else if (mode === 'ready' && /^(Key[WASDQ]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Enter)$/.test(e.code)) {
+  } else if (mode === 'ready' && /^(Key[QEADS]|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Enter)$/.test(e.code)) {
     start()
     e.preventDefault()
     e.stopImmediatePropagation()
   } else if ((mode === 'pause' || mode === 'over') && e.code === 'Enter') {
-    play(mode === 'over')
+    resume()
   }
 },true)
 window.addEventListener('blur',pause)
@@ -260,10 +273,10 @@ function tick(now) {
   if (mode === 'play') {
     game.update(dt)
     updateHUD(game.state)
-    audio.tick(game.state.speed)
+    audio.tick(game.state)
   } else if (mode === 'tutorial' && !document.hidden) {
     if (tutorial.update(dt)) finishTutorial()
-    else audio.tick(tutorial.state.speed)
+    else audio.tick(tutorial.state)
   }
   if (mode === 'play' || mode === 'ready' || mode === 'tutorial') view.draw(currentBoard(), dt)
   requestAnimationFrame(tick)

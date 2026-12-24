@@ -28,11 +28,11 @@ function mould() {
 
 const climate = `
   uniform vec3 uHue, uNext;
-  uniform float uPhase, uTime, uSlow, uStage;
+  uniform float uFront, uPulse, uTime, uSlow, uStage;
   float front(vec2 p) {
-    float ripple = .017*sin(p.x*5.+uTime*.59) + .007*sin(p.x*9.-uTime*.76);
-    float distance = p.y-mix(-.07,1.07,uPhase)-ripple;
-    return 1.-smoothstep(-.045,.045,distance);
+    float ripple = .14*sin(p.x*6.+uTime*.59) + .05*sin(p.x*13.-uTime*.76);
+    float d = p.y*17.-uFront-ripple*(4.*p.x*(1.-p.x));
+    return 1.-smoothstep(-.30,.30,d);
   }
 `;
 
@@ -48,8 +48,11 @@ const scenery = `
     float band = p.y-.08-.082*sin(3.9*p.x-1.7+sin(uTime*.32)*.5);
     float glow = 1. / (1.+110.*band*band);
     float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
-    vec3 base = vec3(.006,.061,.041) + hue*(.10+.16*(1.-p.y)+.095*glow);
-    base += (hue*.21 + vec3(.021,.014,0.)) * (4.*f*(1.-f));
+    vec3 base = vec3(.011,.036,.045) + hue*(.12+.17*(1.-p.y)+.095*glow);
+    float crest = 4.*f*(1.-f);
+    float wake = max(0.,1.-abs(p.y*17.-uFront+.33)*.9);
+    base += uNext*wake*wake*f*(.12+.10*uPulse)*clamp(17.5-uFront,0.,1.);
+    base += (uNext*(.21+.17*uPulse) + vec3(.08))*crest*crest;
     base += vec3(.60,.60,.012)*(glow+.25*glow*glow*glow)*(1.-p.x*.77)*uIntro;
     base += vec3(.008,.018,.01)*(1.+sin(10.*p.y+3.*p.x+uTime*.2));
     base *= 1.-.58*rim*rim-.18*p.y*p.y;
@@ -100,7 +103,8 @@ const solidFragment = `
     vec3 body=pigment * (.708+.35*lit+.115*local.y-.046*local.x);
     body += spec*(.32+.18*stage)*(1.-matte*.65)*(.86-.51*local.x);
     body += vec3(.077)*max(0.,N.x);
-    body += hue*(.037+.18*stage)*(.72+.28*sweep)*(.41+edge)*(1.-matte*.8);
+    body += hue*(.037+.24*stage)*(.72+.28*sweep)*(.35+edge)*(1.-matte*.8);
+    body += uNext*4.*f*(1.-f)*(.075+.18*edge)*(1.-matte*.8);
     body += .085*max(0.,N.y);
     body *= 1.-.13*edge;
     if (matte>.5) {
@@ -160,7 +164,7 @@ function webgl(canvas, context) {
   const camera = new T.OrthographicCamera(0, 9, 0, -17, .1, 30);
   camera.position.z = 10;
   const uniforms = {
-    uTime:{value:0}, uSlow:{value:0}, uPhase:{value:0}, uStage:{value:0},
+    uTime:{value:0}, uSlow:{value:0}, uFront:{value:0}, uPulse:{value:0}, uStage:{value:0},
     uHue:{value:null}, uNext:{value:null}, uIntro:{value:0}
   };
   const bg = new T.Mesh(new T.PlaneGeometry(9,17), new T.ShaderMaterial({
@@ -222,7 +226,8 @@ function webgl(canvas, context) {
       for (const g of groups) g.mesh.count=0;
       uniforms.uTime.value=env.time;
       uniforms.uSlow.value=env.slow;
-      uniforms.uPhase.value=env.phase;
+      uniforms.uFront.value=env.front;
+      uniforms.uPulse.value=env.pulse;
       uniforms.uStage.value=env.stage;
       uniforms.uHue.value=rgb(env.hue);
       uniforms.uNext.value=rgb(env.next);
@@ -292,7 +297,11 @@ function flat(canvas) {
     ctx.translate(x,y);ctx.rotate(t);
     ctx.drawImage(stamp(c),-w/2,-h/2,w,h);
     rounded(ctx,-.49*w,-.485*h,.975*w,.935*h,.13*w);
-    ctx.fillStyle=light; ctx.globalAlpha=.055; ctx.fill();
+    // Use world height, not the translated tile's local gradient coordinates.
+    const passed=y<light.front;
+    ctx.fillStyle=passed ? light.next : light.hue;
+    ctx.globalAlpha=c==='#687078' ? .025 : .035+.014*(light.stage+Number(passed));
+    ctx.fill();
     if(a>0){ctx.fillStyle='#fffbd8';ctx.globalAlpha=Math.min(1,a);ctx.fill();}
     ctx.restore();
   }
@@ -331,15 +340,23 @@ function flat(canvas) {
   return {
     resize(w,h){canvas.width=w;canvas.height=h;ctx.setTransform(w/9,0,0,h/17,0,0);},
     begin(env){
-      const a=env.phase*19-1;
-      light=ctx.createLinearGradient(.5,a-.6,.5,a+.6);
-      light.addColorStop(0,env.next);light.addColorStop(1,env.hue);
-      ctx.fillStyle='#061513';ctx.fillRect(0,0,9,17);
-      ctx.fillStyle=light;ctx.globalAlpha=.19;ctx.fillRect(0,0,9,17);
+      light=env;
+      const a=env.front;
+      const tint=ctx.createLinearGradient(.5,a-.30,.5,a+.30);
+      tint.addColorStop(0,env.next);tint.addColorStop(1,env.hue);
+      ctx.fillStyle='#060e14';ctx.fillRect(0,0,9,17);
+      ctx.fillStyle=tint;ctx.globalAlpha=.26;ctx.fillRect(0,0,9,17);
       ctx.globalAlpha=1;
-      sprite(2,1,2,17,15,env.phase>.15 ? env.next : env.hue,.28);
+      // Crossfade the reflected glow near the top before the next stage.
+      const reflected=Math.min(1,Math.max(0,a/5));
+      sprite(2,1,2,17,15,env.hue,.19*(1-reflected));
+      sprite(2,1,2,17,15,env.next,.19*reflected);
       sprite(2,2,1,16,8,'#e5f22b',.5*env.intro,.3);
-      if(a>0 && a<17) sprite(2,5,a,21,3,env.next,.24);
+      if(a>-.5 && a<17.5) {
+        const power=Math.min(1,2*a+1,35-2*a);
+        sprite(5,4.5,a-.27,17,1.3,env.next,(.14+.08*env.pulse)*power);
+        sprite(5,4.5,a,17,.28,env.next,(.26+.22*env.pulse)*power);
+      }
       ctx.fillStyle='#ddffcc55';
       for(let i=1;i<9;i++)for(let j=1;j<17;j++)ctx.fillRect(i-.022,j-.022,.044,.044);
       ctx.globalAlpha=.48*env.slow;ctx.fillStyle='#000314';ctx.fillRect(0,0,9,17);ctx.globalAlpha=1;

@@ -42,7 +42,7 @@ export class Game {
     this.deck = [];
     this.gameMs = 0;
     this.recovery = SLOW_HOLD + SLOW_OUT;
-    this.buffer = null;
+    this.buffer = [];
     this.state = {
       grid: Array.from({ length: HEIGHT }, emptyRow),
       phase: 'playing', active: null, next: this.draw(), ghostY: 0,
@@ -68,6 +68,22 @@ export class Game {
     return d;
   }
 
+  // The projected cells stay in the same rows while the piece falls.
+  // Recompute only after a new spawn, rotation or horizontal move.
+  projectLanding() {
+    const s = this.state;
+    s.ghostY = this.landing(s.active.cells);
+    const counts = new Map();
+    for (const [, y] of s.active.cells) {
+      const row = y + s.ghostY;
+      counts.set(row, (counts.get(row) ?? 0) + 1);
+    }
+    s.readyRows = [];
+    for (const [row, count] of counts) {
+      if (s.grid[row].filter(cell => !cell).length === count) s.readyRows.push(row);
+    }
+  }
+
   spawn() {
     const s = this.state;
     const { id, cells, color } = s.next;
@@ -76,13 +92,11 @@ export class Game {
     if (!this.fits(start)) return this.lose();
     s.phase = 'playing';
     s.active = { id, color, cells: start };
-    s.ghostY = this.landing(start);
+    this.projectLanding();
     s.next = this.draw();
     this.fall = this.contact = this.resets = 0;
-    if (this.buffer) {
-      this.action(this.buffer);
-      this.buffer = null;
-    }
+    for (const action of this.buffer) this.action(action);
+    this.buffer.length = 0;
   }
 
   lose() {
@@ -98,7 +112,7 @@ export class Game {
       this.resets++;
     }
     s.active.cells = cells;
-    s.ghostY = this.landing(cells);
+    this.projectLanding();
     this.emit({ type });
     return true;
   }
@@ -129,9 +143,14 @@ export class Game {
 
   action(name) {
     const s = this.state;
-    if (s.phase === 'clearing' && this.clearAge >= CLEAR_MS - 100 &&
-        ['left', 'right', 'cw', 'ccw'].includes(name)) {
-      this.buffer = name;
+    // Allow one turn and one sideways step in the final beat of a clear.
+    // Never carry a hard drop or a held slow gesture onto a new piece.
+    if (s.phase === 'clearing' && this.clearAge >= CLEAR_MS - 150) {
+      const group = ['cw', 'ccw'].includes(name) ? ['cw', 'ccw'] : ['left', 'right'];
+      if (group.includes(name)) {
+        this.buffer = this.buffer.filter(action => !group.includes(action));
+        this.buffer.push(name);
+      }
     }
     if (s.phase !== 'playing' || !s.active) return;
     switch (name) {
@@ -167,6 +186,7 @@ export class Game {
     const wasSlow = s.slow;
     s.active = null;
     s.ghostY = 0;
+    s.readyRows = [];
     s.slow = false;
     s.speed = 1;
     this.recovery = SLOW_HOLD + SLOW_OUT;

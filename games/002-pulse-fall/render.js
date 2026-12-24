@@ -1,6 +1,7 @@
 import { createPainter } from './paint.js';
 
-const colors = ['#41b77b','#58fb63','#3587ff','#ff4636','#ffb627'];
+const colors = ['#61968c','#38f8a0','#378bff','#ff4939','#ffbc39'];
+const LINES_PER_STAGE = 10;
 const clamp = x => Math.min(1, Math.max(0, x));
 const fade = (age, duration) => 1-clamp(age/duration);
 const tau = Math.PI * 2;
@@ -59,15 +60,32 @@ export function createRenderer(container) {
     if(e.type==='rotate') spin=now;
   }
 
-  function ambient(env) {
+  function ambient({front, hue, next, slow, pulse}) {
     for(let i=0; i<8+progress*5; i++) {
-      const x=(i*3.71+.18+Math.sin(time*.5+i)*.16)%9;
-      const y=(time*(.39+(i%5)*.125)+i*5.43)%17;
-      const r=.08+.048*Math.sin(time*2+i*13);
-      paint.back(LIGHT,x,y,r,r*(1+progress*.52),'#ffface',.72);
+      // Most streaks travel down the sides, away from the active block.
+      const edge=i%3!==0;
+      const inset=.16+(i*1.37)%1.23;
+      const x=(edge ? (i%2 ? inset : 9-inset) : (i*3.71+.18)%9)+Math.sin(time*.5+i)*.14;
+      const y=(time*(.44+(i%5)*.19)+i*5.43)%17;
+      const r=.1+.035*Math.sin(time*2+i*13);
+      const h=edge ? r*(1+progress*.95) : r;
+      paint.back(LIGHT,x,y,r,h,edge ? (y<front ? next : hue) : '#ffface',edge ? .86 : .52);
     }
-    if(env.slow>0) {
-      for(const x of [0,9]) paint.back(LIGHT,x,8.5,3,26,'#8beaff',.52*env.slow);
+    // Keep the new color visible on the rails even behind a tall stack.
+    const intensity=clamp((front+.5)*2)*clamp((17.5-front)*2);
+    if(intensity>0) {
+      for(const x of [0,9]) {
+        paint.front(LIGHT,x,front,1.8,1.25,next,(.48+.25*pulse)*intensity);
+        paint.front(BEAM,x,front,.64,.078,'#ecfffa',.95*intensity);
+        paint.front(TRAIL,x,front-.52,.13,1.04,next,.92*intensity);
+      }
+      for(let i=0;i<9;i++) {
+        const length=.46+1.2*pulse+.27*Math.sin(time*2+i*7);
+        paint.back(TRAIL,i+.5,front-length*.5,.052,length,next,(.32+.5*pulse)*intensity);
+      }
+    }
+    if(slow>0) {
+      for(const x of [0,9]) paint.back(LIGHT,x,8.5,3,26,'#8beaff',.52*slow);
     }
   }
 
@@ -125,11 +143,13 @@ export function createRenderer(container) {
     now+=dtMs;
     time+=dtMs*.001*(state.speed??1);
     const slow=clamp((1-(state.speed??1))/.85);
-    const target=Math.min(4,(state.lines??0)/20);
+    const target=Math.min(colors.length-1,(state.lines??0)/LINES_PER_STAGE);
     progress+=(target-progress)*(1-Math.exp(-dtMs/330));
-    const stage=Math.min(3,Math.floor(progress));
-    const env={time,stage,phase:progress-stage,hue:colors[stage],next:colors[stage+1],
-      slow,intro:state.preview ? 1 : .4*fade(progress,1)};
+    if(Math.abs(target-progress)<.0005) progress=target;
+    const stage=Math.min(colors.length-2,Math.floor(progress));
+    // Enter and exit just off the board. The very first line reaches row 1.3.
+    const env={time,stage,front:(progress-stage)*18-.5,hue:colors[stage],next:colors[stage+1],
+      pulse:clamp((target-progress)*LINES_PER_STAGE),slow,intro:state.preview ? 1 : .1*fade(progress,1)};
     paint.begin(env);
     ambient(env);
 
@@ -185,6 +205,16 @@ export function createRenderer(container) {
           } else {
             paint.solid(0,x+.5,y+.5+jolt,1,1,c,charge+.18*turn+.07*slow);
           }
+        }
+      }
+    }
+    // Give a precise read on multi-line placements without covering the stack.
+    if (state.active && state.readyRows?.length && !state.preview) {
+      const light = state.readyRows.length > 1 ? '#ffdf76' : '#cbff74';
+      for (const row of state.readyRows) {
+        for (const x of [.075, 8.925]) {
+          paint.front(LIGHT,x,row+.5,1.65,1.55,light,.82);
+          paint.front(BEAM,x,row+.5,1.04,.19,light,1,Math.PI/2);
         }
       }
     }

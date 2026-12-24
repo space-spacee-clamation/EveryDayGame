@@ -1,6 +1,6 @@
 const keys = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  KeyW: 'cw', ArrowUp: 'cw', KeyQ: 'ccw',
+  KeyQ: 'ccw', KeyE: 'cw', ArrowUp: 'cw',
   KeyS: 'drop', ArrowDown: 'drop', Space: 'drop',
   ShiftLeft: 'slowOn', ShiftRight: 'slowOn',
 };
