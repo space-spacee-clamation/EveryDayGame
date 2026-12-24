@@ -56,13 +56,18 @@
         }
       ],
       "inspiration": {
-        "platform": "原创",
-        "author": "",
-        "date": "",
+        "platform": "小黑盒",
+        "author": "@如星空般深蓝",
+        "date": "12-18",
         "sourceUrl": "",
-        "quote": "",
-        "note": "从地铁通勤时的单手操作出发，用不同尺寸的落块、缓速手势和逐层叠加的音乐表现每一次消行。",
-        "screenshots": []
+        "quote": "我想要一个画面比较漂亮，不是那种复古风格的安卓版的俄罗斯方块，当然没有广告，不需要联网",
+        "note": "本作创意来自小黑盒用户 @如星空般深蓝，非本站原创。根据留言中对科幻风格的期待，《落拍》采用了立体方块和消行光效，支持手机浏览器游玩，也可下载离线版。",
+        "screenshots": [
+          {
+            "src": "inspiration/01-xiaoheihe-comment.jpg",
+            "caption": "小黑盒 @如星空般深蓝 的原始留言与补充回复"
+          }
+        ]
       },
       "package": {
         "files": [
@@ -127,6 +132,10 @@
             "size": 5233
           },
           {
+            "path": "inspiration/01-xiaoheihe-comment.jpg",
+            "size": 132548
+          },
+          {
             "path": "logic.js",
             "size": 9067
           },
@@ -136,7 +145,7 @@
           },
           {
             "path": "meta.json",
-            "size": 1752
+            "size": 2209
           },
           {
             "path": "paint.js",
@@ -165,7 +174,7 @@
             "size": 691648
           }
         ],
-        "totalBytes": 2733585
+        "totalBytes": 2866590
       }
     },
     {
