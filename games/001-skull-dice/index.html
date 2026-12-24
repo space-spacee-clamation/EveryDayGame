@@ -9,6 +9,12 @@
 <body>
   <canvas id="webgl-stage" aria-label="怒下头骨 3D 暗黑赌桌舞台"></canvas>
   <div id="ui-root" class="ui-root"></div>
+  <template id="sound-bank">
+    <audio data-sound="foley" src="./assets/audio/foley.wav"></audio>
+    <audio data-sound="wager" src="./assets/audio/wager.mp3"></audio>
+    <audio data-sound="market" src="./assets/audio/market.mp3"></audio>
+    <audio data-sound="cellar" src="./assets/audio/cellar.mp3"></audio>
+  </template>
 
   <!-- EveryDayGame 宿主通信（用于同步静音状态，不接入欢乐豆经济） -->
   <script src="../../assets/js/edg-sdk.js"></script>

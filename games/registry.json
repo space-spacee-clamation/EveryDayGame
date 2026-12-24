@@ -234,8 +234,24 @@
       "package": {
         "files": [
           {
+            "path": "assets/audio/cellar.mp3",
+            "size": 471260
+          },
+          {
+            "path": "assets/audio/foley.wav",
+            "size": 1499726
+          },
+          {
+            "path": "assets/audio/market.mp3",
+            "size": 817004
+          },
+          {
+            "path": "assets/audio/wager.mp3",
+            "size": 1791740
+          },
+          {
             "path": "assets/css/style.css",
-            "size": 94074
+            "size": 95381
           },
           {
             "path": "assets/js/art-assets.js",
@@ -243,15 +259,15 @@
           },
           {
             "path": "assets/js/audio.js",
-            "size": 41382
+            "size": 14774
           },
           {
             "path": "assets/js/cg-engine.js",
-            "size": 267719
+            "size": 268292
           },
           {
             "path": "assets/js/main.js",
-            "size": 78571
+            "size": 79066
           },
           {
             "path": "assets/js/pool-editor.js",
@@ -267,7 +283,7 @@
           },
           {
             "path": "assets/js/ui.js",
-            "size": 95417
+            "size": 96723
           },
           {
             "path": "cover.svg",
@@ -275,7 +291,7 @@
           },
           {
             "path": "index.html",
-            "size": 688
+            "size": 1015
           },
           {
             "path": "inspiration/01-xiaoheihe-post.jpg",
@@ -296,7 +312,7 @@
             "size": 691648
           }
         ],
-        "totalBytes": 1843162
+        "totalBytes": 6400292
       }
     }
   ]

@@ -84,6 +84,7 @@ const DIE_REST_Y = DIE_HALF + DIE_FLOOR_CLEARANCE; // 0.243
 
 // 桌面绿毡与木框尺寸
 const FELT_W = 5.8;
+const tablePan = (x) => clamp(x / (FELT_W / 2), -1, 1) * 0.68;
 const FELT_D = 3.6;
 const RAIL_INNER_W = 5.6;
 const RAIL_INNER_D = 3.4;
@@ -4180,7 +4181,7 @@ export class CGSceneEngine {
     this._diceSimAccumulator = 0;
     this._diceRollElapsed = 0;
     this._diceRollResolve = null;
-    this._lastImpactAt = 0;
+    this._frameImpacts = new Map();
 
     // 塔罗牌系统状态
     this._cardsGroup = null;
@@ -5366,6 +5367,7 @@ export class CGSceneEngine {
         d.quat.copy(endQuat);
         d.value = targetVal;
         d.flipping = false;
+        this._emit('onDiceImpact', 0.48, 'felt', tablePan(d.pos.x));
         this.pulseDie(index, 1.05);
       },
       () => this._diceOpToken === token && this._dice[index] === d
@@ -5506,6 +5508,7 @@ export class CGSceneEngine {
         die.mesh.scale.setScalar(1.0);
         die.value = targetVal;
         die.flipping = false;
+        this._emit('onDiceImpact', 0.53, 'felt', tablePan(die.pos.x));
         this.pulseDie(index, 1.25);
       },
       () => this._diceOpToken === token && this._dice[index] === die
@@ -5646,10 +5649,9 @@ export class CGSceneEngine {
     );
     if (!alive()) return;
 
-    // 阶段 2：剧烈晃动头骨骰盅（3~4 次节奏峰触发 onSkullShake）
+    // 阶段 2：一段摇盅采样覆盖完整动作，避免倍速下多次触发。
     const shakeDur = 0.54 / spd;
-    let shakePulseIndex = 0;
-    const shakeTriggers = [0.12, 0.36, 0.62, 0.86];
+    this._emit('onSkullShake', indices.length, isOpp, spd);
 
     await this._runTween(
       shakeDur,
@@ -5666,11 +5668,6 @@ export class CGSceneEngine {
           baseYaw + Math.cos(w * 0.85) * 0.28 * env,
           Math.sin(w * 1.25) * 0.42 * env
         );
-
-        while (shakePulseIndex < shakeTriggers.length && rawT >= shakeTriggers[shakePulseIndex]) {
-          shakePulseIndex++;
-          this._emit('onSkullShake');
-        }
       },
       null,
       alive
@@ -5735,6 +5732,7 @@ export class CGSceneEngine {
   _releaseDiceFromSkull(indices, isOpp, spd) {
     const mouth = this.skull.getMouthWorldPosition(new THREE.Vector3());
     const n = indices.length;
+    this._emit('onDicePour', tablePan(mouth.x), isOpp, n);
 
     // 向桌面中心抛掷的基准方向
     const throwDir = isOpp
@@ -5807,11 +5805,15 @@ export class CGSceneEngine {
     });
   }
 
-  _emitDiceImpactThrottled(intensity01, surface) {
-    const now = performance.now();
-    if (now - this._lastImpactAt < 25) return;
-    this._lastImpactAt = now;
-    this._emit('onDiceImpact', clamp(intensity01, 0.05, 1.0), surface);
+  getDicePan(index) {
+    return tablePan(this._dice[index]?.pos.x ?? 0);
+  }
+
+  _recordImpact(strength, surface, x) {
+    // 多次物理子步共用一帧音频，每种接触面保留最重的碰撞。
+    if (strength >= 0.13 && strength > (this._frameImpacts.get(surface)?.strength ?? 0)) {
+      this._frameImpacts.set(surface, { strength, x });
+    }
   }
 
   _updateDiceSystem(dt) {
@@ -5834,6 +5836,10 @@ export class CGSceneEngine {
       if (steps >= maxSteps) {
         this._diceSimAccumulator = 0;
       }
+      for (const [surface, hit] of this._frameImpacts) {
+        this._emit('onDiceImpact', hit.strength, surface, tablePan(hit.x), this.skull.owner === 'opponent');
+      }
+      this._frameImpacts.clear();
 
       // 收敛判定与 2.4s / speedMult 安全兜底
       const maxRollTime = 2.4 / spd;
@@ -6233,7 +6239,7 @@ export class CGSceneEngine {
 
           if (maxImpactSpeed > 0.65) {
             const intensity01 = clamp((maxImpactSpeed - 0.55) / 8.5, 0.08, 1.0);
-            this._emitDiceImpactThrottled(intensity01, pl.surface);
+            this._recordImpact(intensity01, pl.surface, d.pos.x);
           }
         }
       }
@@ -6341,7 +6347,7 @@ export class CGSceneEngine {
 
         if (-vN > 0.72) {
           const intensity01 = clamp((-vN - 0.6) / 7.5, 0.08, 1.0);
-          this._emitDiceImpactThrottled(intensity01, 'dice');
+          this._recordImpact(intensity01, 'dice', (a.pos.x + b.pos.x) * 0.5);
         }
       }
     }
@@ -6609,7 +6615,7 @@ export class CGSceneEngine {
           await this._delay((0.085 * idx) / spd, () => this._cardOpToken === token);
         }
         if (this._cardOpToken !== token) return;
-        this._emit('onCardSlide');
+        this._emit('onCardSlide', tablePan(endPos.x), spd);
         await this._runTween(
           0.44 / spd,
           (rawT) => {
@@ -7361,6 +7367,7 @@ export class CGSceneEngine {
       this._hoveredShopKey = hitShopKey;
       if (this.shop) this.shop.setHoveredKey(hitShopKey);
       if (hitShopKey) {
+        this._emit('onTableHover');
         const rec = this.shop.getEntryByKey(hitShopKey);
         if (rec) {
           const { entry, screenPos } = this._buildShopCallbackPayload(rec);
@@ -7397,6 +7404,7 @@ export class CGSceneEngine {
     if (hitCardOrig !== this._hoveredCardOrigIndex) {
       this._hoveredCardOrigIndex = hitCardOrig;
       if (hitCardOrig >= 0) {
+        this._emit('onTableHover');
         const entry = this._draftCards[hitCardOrig];
         const payload = entry.faceUp ? entry.card : { isBack: true, index: entry.origIndex };
         this._emit('onCardHover', payload, this._projectCardScreenPos(entry));
@@ -7536,7 +7544,7 @@ export class CGSceneEngine {
             if (this._cardMode === 'pick') {
               entry.picked = !entry.picked;
               this._applyCardTextures(entry, entry.picked ? 'selected' : isTouch ? 'idle' : 'hover');
-              this._emit('onCardSlide');
+              this._emit('onCardSlide', tablePan(entry.mesh.position.x), entry.picked ? 1 : 2);
               const pickedIndices = this._draftCards
                 .filter((c) => c.picked && !c.banished)
                 .map((c) => c.origIndex);

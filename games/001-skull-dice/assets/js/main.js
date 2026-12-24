@@ -1,7 +1,7 @@
 /**
  * 《怒下头骨》（Skull Dice）— 主控流程与状态机集成引擎
  * 串联 rules.js（策划数值）、art-assets.js（PBR与塔罗）、
- * cg-engine.js（Three.js 渲染与 3D OBB 物理）、audio.js（程序化拟音）与 ui.js（暗黑交互）。
+ * cg-engine.js（Three.js 渲染与 3D OBB 物理）、audio.js（配乐与空间拟音）与 ui.js（暗黑交互）。
  */
 
 import {
@@ -156,19 +156,19 @@ class SkullDiceGame {
 
     // Initialize 3D CG & Rigid-Body Physics Engine
     this.cg = new CGSceneEngine(this.canvas, {
-      onDiceImpact: (intensity, surface) => {
-        audio.playDiceImpact(intensity, surface);
-      },
-      onDiceHover: () => {},
+      onDiceImpact: (...args) => audio.playDiceImpact(...args),
+      onDicePour: (pan, far, count) => audio.playPour(pan, far, count),
+      onTableHover: () => audio.playHover(),
+      onDiceHover: (index) => { if (index >= 0) audio.playHover(); },
       onDiceToggle: (index, selected) => this._handleDiceToggle(index, selected),
       onSkullClick: () => this._handleSkullClick(),
-      onSkullShake: () => audio.playSkullShake(),
+      onSkullShake: (count, far, speed) => audio.playSkullShake(count, far, speed),
       onCardHover: (cardOrBack, screenPos) => this._handleCardHover(cardOrBack, screenPos),
       onCardInspectTap: (card, screenPos) => this._handleCardInspectTap(card, screenPos),
       onCardLeave: () => this.ui.hideCardTooltip(),
       onCardPickChange: (indices) => this._handleDraftPickChange(indices),
       onCardPeekClick: (index) => this._handleCardPeekClick(index),
-      onCardSlide: () => audio.playCardSlide(),
+      onCardSlide: (pan, speed) => audio.playCardSlide(pan, speed),
       onCardFlip: () => audio.playCardFlip(),
       onCardShuffle: () => audio.playCardShuffle(),
       onShopHover: (entry, screenPos) => this._handleShopHover(entry, screenPos),
@@ -273,7 +273,7 @@ class SkullDiceGame {
     await this.ui.showSubtitle(text, {
       instant,
       holdMs: holdMs > 0 ? Math.round(holdMs / this.speedMult) : 0,
-      onChar: () => audio.playVoiceMumble(0.85),
+      onChar: () => audio.playVoiceMumble(mood),
     });
   }
 
@@ -366,7 +366,7 @@ class SkullDiceGame {
     const token = ++this.runToken;
     this.phase = 'intro';
     audio.unlock();
-    audio.startAmbience();
+    audio.setScene('intro');
 
     this._resetRunState();
     this.records.startRun(this.pool.name, { ante: 1, round: 1 });
@@ -377,6 +377,7 @@ class SkullDiceGame {
     if (this.isStale(token)) return;
 
     // Eyes rise slowly from darkness across the table
+    audio.playEyes();
     await this.cg.summonEyes();
     if (this.isStale(token)) return;
 
@@ -395,7 +396,7 @@ class SkullDiceGame {
     const token = ++this.runToken;
     this.phase = 'intro';
     audio.unlock();
-    audio.startAmbience();
+    audio.setScene('intro');
 
     this._clearEyesPlaqueWait();
     this.ui.hideGameOver();
@@ -420,6 +421,7 @@ class SkullDiceGame {
     await this.cg.transitionCamera('TABLE_HERO', 800);
     if (this.isStale(token)) return;
 
+    audio.playEyes();
     await this.cg.summonEyes();
     if (this.isStale(token)) return;
 
@@ -622,6 +624,7 @@ class SkullDiceGame {
 
   async _runDraftPhase(token) {
     this.phase = 'draft_inspect';
+    audio.setScene('draft');
     this.pickedDraftIndices = [];
     this.banishedDraftIndices = new Set();
     this.draftPool = createDraftPool(this.roundConfig, Math.random, this.pool.ids);
@@ -649,6 +652,7 @@ class SkullDiceGame {
 
     // Shuffle!
     this.phase = 'draft_shuffle';
+    audio.setScene('blind');
     this.ui.hideCardTooltip();
     this.cg.clearCardInspectFocus();
     this.cg.setCardInteractionMode('none');
@@ -788,7 +792,6 @@ class SkullDiceGame {
     this.pickedDraftIndices = Array.isArray(indices)
       ? indices.filter((idx) => !this.banishedDraftIndices.has(idx))
       : [];
-    audio.playDiceLock(this.pickedDraftIndices.length > 0);
     this._renderDraftPickBar();
   }
 
@@ -880,6 +883,7 @@ class SkullDiceGame {
 
   async _runOpponentDicePhase(token) {
     this.phase = 'opponent_dice';
+    audio.setScene('opponent');
     this.opponentScore = this.roundConfig.opponentFloor;
     this._syncAllHud();
 
@@ -1018,6 +1022,7 @@ class SkullDiceGame {
 
   async _runPlayerDicePhase(token) {
     this.phase = 'player_dice';
+    audio.setScene('player');
     this.diceInputLocked = true;
     this._syncAllHud();
 
@@ -1040,6 +1045,7 @@ class SkullDiceGame {
       this._cancelArmedItem(false);
       this._syncAllHud();
 
+      if (this.handsLeft === 1) audio.setScene('last');
       await this.cg.presentSkull('player');
       if (this.isStale(token)) return;
 
@@ -1152,7 +1158,7 @@ class SkullDiceGame {
       this.selectedDiceIndices.splice(pos, 1);
     }
     this.selectedDiceIndices.sort((a, b) => a - b);
-    audio.playDiceLock(selected);
+    audio.playDiceLock(selected, this.cg.getDicePan(index));
     this._refreshDiceActionBar();
   }
 
@@ -1164,6 +1170,7 @@ class SkullDiceGame {
   async _performPlayerReroll() {
     if (this.phase !== 'player_dice' || this.diceInputLocked || this.itemBusy) return;
     if (this.rerollsLeft <= 0) {
+      audio.playDiceLock(false);
       this.ui.spawnFloatingPopup('重掷次数已尽', 'debuff');
       return;
     }
@@ -1172,12 +1179,14 @@ class SkullDiceGame {
       .filter((i) => this._isWaxGhostDie(i));
     const keepSet = new Set([...this.selectedDiceIndices, ...ghostIndices]);
     if (keepSet.size >= this.currentDiceValues.length) {
+      audio.playDiceLock(false);
       this.ui.spawnFloatingPopup('请至少松开 1 颗可重掷骰子（蜡骰不可重掷）', 'neutral');
       return;
     }
 
     this._cancelArmedItem(false);
     this.diceInputLocked = true;
+    audio.playClick();
     this.rerollsLeft -= 1;
     this.rerollsUsedThisRound += 1;
     this.handRerollsUsed += 1;
@@ -1286,7 +1295,7 @@ class SkullDiceGame {
     for (let i = 0; i < scoredIndices.length; i += 1) {
       if (this.isStale(token)) return;
       this.cg.pulseDie(scoredIndices[i], isOpponent ? 0.65 : 1.0);
-      audio.playScoreTick(i, false);
+      audio.playScoreTick(i, false, this.cg.getDicePan(scoredIndices[i]));
       await this.sleep(isOpponent ? 65 : 105);
     }
 
@@ -1311,7 +1320,6 @@ class SkullDiceGame {
       } else {
         const isMult = step.multDelta !== 0;
         audio.playScoreTick(scoredIndices.length + i + 2, isMult);
-        if (isMult) audio.playBuffTrigger();
         this.cg.pulseTableLight(isMult ? 0xf2c86b : 0x7be882, 0.42 + step.intensity * 0.08);
         this.cg.addScreenShake(0.12 + step.intensity * 0.05);
       }
@@ -1483,7 +1491,7 @@ class SkullDiceGame {
       const oldScore = this.opponentScore;
 
       audio.playItemUse();
-      audio.playSkullShake();
+      audio.playSkullShake(6, true, this.speedMult);
       this.cg.addScreenShake(0.65);
       this.cg.pulseTableLight(0xc93b36, 0.85);
       this.ui.triggerFlash('#c93b36', 0.34);
@@ -1778,8 +1786,7 @@ class SkullDiceGame {
       });
       this._syncAllHud();
 
-      audio.playScoreBoom(4);
-      audio.playCoin();
+      audio.playOutcome(true);
       this.cg.pulseTableLight(0xf3c867, 0.85);
       const line = bonusGold > 0
         ? `打到它的 ${multiplier} 倍！多赏 ${bonusGold} 枚，合计 ${rewardGold} 枚筹码入袋。`
@@ -1787,6 +1794,7 @@ class SkullDiceGame {
       await this.speak(line, { mood: 'angry' });
       if (this.isStale(token)) return;
 
+      audio.playCoin();
       await new Promise((resolve) => {
         this.ui.showRoundBanner({
           won: true,
@@ -1819,8 +1827,7 @@ class SkullDiceGame {
         runWins: this.totalWins,
         presetName: this.pool.name,
       });
-      audio.playDebuffTrigger();
-      audio.playLampSwitch();
+      audio.playOutcome(false);
       this.cg.pulseTableLight(0xa82420, 0.75);
       await this.speak(pickLine(NARRATIVE.roundLose), { mood: 'smug' });
       if (this.isStale(token)) return;
@@ -1869,6 +1876,7 @@ class SkullDiceGame {
 
   async _runShopPhase(token) {
     this.phase = 'shop';
+    audio.setScene('shop');
     this.burnCardMode = false;
     this.shopBusy = false;
     this.cg.clearDice();
@@ -1910,9 +1918,11 @@ class SkullDiceGame {
     if (this.isStale(token)) return;
 
     // Return camera smoothly back to the billiard table
+    audio.setScene('intro');
     await this.cg.transitionCamera('TABLE_HERO', 1450);
     if (this.isStale(token)) return;
 
+    audio.playEyes();
     await this.cg.summonEyes();
     if (this.isStale(token)) return;
 
@@ -1943,7 +1953,6 @@ class SkullDiceGame {
       onRestock: () => this._restockShop(),
       onLeave: () => {
         if (this.shopBusy) return;
-        audio.playClick();
         const res = this._shopLeaveResolve;
         this._shopLeaveResolve = null;
         if (res) res();

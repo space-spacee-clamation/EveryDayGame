@@ -844,6 +844,52 @@ button:focus-visible {
   color: var(--bone-muted);
 }
 
+.sound-mixer > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.sound-mixer > summary::-webkit-details-marker { display: none; }
+.sound-mixer[open] > summary { color: var(--gold-hot); }
+
+.sound-mixer__panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 7px);
+  width: min(246px, 85vw);
+  padding: 8px 15px;
+  background: linear-gradient(155deg, #241e16, var(--ink));
+  border: 1px solid var(--brass-bright);
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 4px var(--brass-dark);
+  color: var(--brass-pale);
+  font-size: 12px;
+  pointer-events: auto;
+  clip-path: var(--chamfer-xs);
+}
+
+.sound-mixer label {
+  display: grid;
+  grid-template-columns: 2.4em 1fr 3em;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.sound-mixer input {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  accent-color: var(--brass-bright);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.sound-mixer output {
+  font: 11px var(--font-mono);
+  color: var(--bone);
+  text-align: right;
+}
+
 .util-btn__key {
   font-family: var(--font-mono);
   font-size: 10px;
@@ -3851,6 +3897,18 @@ button:focus-visible {
 @media (min-width: 641px) and (max-width: 840px) {
   .shop-chrome-header:not(.is-burning) .shop-chrome-hint { display: none; }
   .shop-chrome-header { max-width: 24vw; }
+}
+
+/* 调音按钮和商店中央铭牌之间保留空隙。 */
+@media (min-width: 641px) and (max-width: 1160px) {
+  .is-shop-mode .hud-tr {
+    max-width: 34vw;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 640px) {
+  .shop-chrome-header { top: calc(76px + env(safe-area-inset-top)); }
 }
 
 /* 暗处的触发预览留在双瞳下方，桌面仍能完整拾取。 */

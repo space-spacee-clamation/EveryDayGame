@@ -271,6 +271,14 @@ export class GameUI {
         <button type="button" class="brass-btn brass-btn--sm util-btn" data-util="mute">
           <span>声音 开</span>
         </button>
+        <details class="sound-mixer">
+          <summary class="brass-btn brass-btn--sm util-btn">调音</summary>
+          <div class="sound-mixer__panel">
+            <label>配乐<input type="range" data-channel="music"><output></output></label>
+            <label>环境<input type="range" data-channel="room"><output></output></label>
+            <label>音效<input type="range" data-channel="effects"><output></output></label>
+          </div>
+        </details>
       </div>
 
       <div class="hud-bl">
@@ -319,6 +327,29 @@ export class GameUI {
     this.poolButton.addEventListener('click', () => this.onOpenPool?.());
     this.recordsButton = this.hudLayer.querySelector('[data-util="records"]');
     this.recordsButton.addEventListener('click', () => this.onOpenRecords?.());
+
+    const mixer = this.hudLayer.querySelector('.sound-mixer');
+    for (const slider of mixer.querySelectorAll('input')) {
+      const key = slider.dataset.channel;
+      const output = slider.nextElementSibling;
+      slider.value = audio.levels[key];
+      output.value = slider.value + '%';
+      slider.addEventListener('input', () => {
+        audio.setLevel(key, slider.valueAsNumber);
+        output.value = slider.value + '%';
+      });
+      if (key === 'effects') slider.addEventListener('change', () => audio.playDiceLock(true));
+    }
+    mixer.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Escape') {
+        mixer.open = false;
+        mixer.querySelector('summary').focus();
+      }
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (mixer.open && !mixer.contains(e.target)) mixer.open = false;
+    }, true);
 
     // Cache HUD refs
     this._hudEls = {
@@ -1754,14 +1785,12 @@ export class GameUI {
 
     this.diceActionBarEl.querySelector('[data-act="selectAll"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      audio.playClick();
       if (typeof onSelectAll === 'function') onSelectAll();
     });
 
     this.diceActionBarEl.querySelector('[data-act="clearSelect"]')?.addEventListener('click', (e) => {
       e.stopPropagation();
       if (clearDisabled) return;
-      audio.playClick();
       if (typeof onClearSelect === 'function') onClearSelect();
     });
 
