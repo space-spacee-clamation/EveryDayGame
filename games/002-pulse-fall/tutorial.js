@@ -11,7 +11,7 @@ export function createTutorial(panel, emit) {
   row.fill(grey, 0, start - 1)
   row.fill(grey, start + s.active.cells.length + 1)
   s.active.cells = s.active.cells.map(([x]) => [x, 7])
-  s.ghostY = practice.landing(s.active.cells)
+  practice.projectLanding()
   let step = 1, feedbackMs = 0
   panel.dataset.step = step
   panel.classList.remove('holding')
@@ -22,6 +22,7 @@ export function createTutorial(panel, emit) {
       practice.action(name)
       row.fill(grey)
       for (const [x] of s.active.cells) row[x] = null
+      practice.projectLanding()
     } else if (step === 2 && turn) {
       practice.action(name)
     } else if (step === 3 && (name === 'slowOn' || name === 'slowOff')) {

@@ -178,8 +178,8 @@ test('连续地面平移最多刷新八次锁定延迟', () => {
 
 test('仅靠真实出牌和平移旋转完成一次消行', () => {
   const { game, s } = round();
-  const commands = { A: 'left', D: 'right', S: 'drop', W: 'cw' };
-  for (const key of 'AASDSWWWWDDDS') game.action(commands[key]);
+  const commands = { A: 'left', D: 'right', S: 'drop', E: 'cw' };
+  for (const key of 'AASDSEEEEDDDS') game.action(commands[key]);
   assert.equal(s.lines, 1);
   assert.equal(s.score, 100);
   assert.equal(s.grid.flat().filter(Boolean).length, 3);
@@ -322,13 +322,54 @@ test('全屏单指识别、长按切换和键盘焦点取消', t => {
   assert.deepEqual(actions, ['cw', 'ccw', 'drop', 'slowOn', 'cw', 'ccw', 'slowOff', 'right', 'right']);
   actions.length = 0;
   const key = code => window.dispatchEvent(Object.assign(new Event('keydown'), { code }));
-  key('KeyA'); key('KeyD'); key('KeyW'); key('KeyQ'); key('KeyS');
-  key('ShiftLeft');
+  key('KeyW');
+  assert.deepEqual(actions, [], 'W 不再旋转');
+  key('KeyA'); key('KeyD'); key('KeyQ'); key('KeyE'); key('KeyS');
+  assert.deepEqual(actions, ['left','right','ccw','cw','drop']);
+  actions.length = 0;
+  key('ArrowLeft'); key('ArrowRight'); key('ArrowUp'); key('ArrowDown'); key('Space');
+  assert.deepEqual(actions, ['left','right','cw','drop','drop']);
+  actions.length = 0;
+  key('ShiftLeft'); key('KeyQ'); key('KeyE');
   window.dispatchEvent(new Event('blur'));
   playing = false;
   key('ArrowLeft');
   playing = true;
   off();
   key('ArrowRight');
-  assert.deepEqual(actions, ['left','right','cw','ccw','drop','slowOn','slowOff']);
+  assert.deepEqual(actions, ['slowOn','ccw','cw','slowOff']);
+});
+
+test('投影按实际缺口预告多行，移动后取消，接地时保持，锁定后清除', () => {
+  const { game,s,events } = round();
+  for (const row of s.grid.slice(-4)) {
+    row.fill(grey);
+    row[4] = null;
+  }
+  game.action('cw');
+  assert.deepEqual([...s.readyRows].sort(), [13,14,15,16]);
+  game.action('left');
+  assert.deepEqual(s.readyRows, []);
+  game.action('right');
+  game.update(850*s.ghostY);
+  assert.equal(s.ghostY, 0);
+  const projected = [...s.readyRows].sort();
+  game.action('drop');
+  assert.deepEqual(projected, events.at(-1).rows);
+  assert.deepEqual(s.readyRows, []);
+});
+
+test('消行尾声允许一转一移，去掉重复输入，拒绝跨块快降', () => {
+  const { game,s,events } = round();
+  nearlyFull(s, 16);
+  game.action('drop');
+  game.update(199);
+  game.action('right');
+  game.update(1);
+  for (const input of ['cw','cw','right','left','drop']) game.action(input);
+  game.update(150);
+  assert.equal(s.active.id, 'O');
+  assert.deepEqual(events.map(e=>e.type), ['lock','clear','settle','rotate','move']);
+  assert.equal(s.active.cells[0][0],2);
+  assert.deepEqual(s.readyRows, []);
 });
